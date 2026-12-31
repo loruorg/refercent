@@ -203,7 +203,7 @@ pub(super) async fn resolve(
     let Some(rules) = rules else { return Ok(None) };
     let customer_id = customer.as_ref().map(|c| c.id);
     let candidates = clicks
-        .into_iter()
+        .iter()
         .map(|c| {
             let reason = c.reason.as_deref().unwrap_or(if Some(c.click_id) == click {
                 "selected"
