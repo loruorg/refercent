@@ -1,0 +1,52 @@
+[workspace]
+resolver = "3"
+members = ["."]
+
+[workspace.dependencies]
+argon2 = "0.5"
+axum = "0.8"
+chacha20poly1305 = "0.10"
+chrono = { version = "0.4", features = ["serde"] }
+hex = "0.4"
+hmac = "0.12"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "migrate", "macros", "uuid", "chrono", "json"] }
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["cors", "fs", "set-header", "limit"] }
+url = "2"
+uuid = { version = "1", features = ["serde","v7","v4"] }
+
+[package]
+name = "refercent"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+repository = "https://github.com/loruorg/refercent"
+description = "Self-hosted affiliate software for Stripe and Turmite"
+
+[dependencies]
+argon2.workspace = true
+axum.workspace = true
+chacha20poly1305.workspace = true
+chrono.workspace = true
+hex.workspace = true
+hmac.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tower.workspace = true

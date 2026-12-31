@@ -1,0 +1,57 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="About Refercent"
+  description="Refercent is open source affiliate software for companies that accept payments with Stripe or Turmite. Learn who runs the hosted service and how to use your own server."
+>
+  <main class="prose">
+    <h1>About Refercent</h1>
+    <p class="lead">
+      Refercent is open source affiliate software for companies that accept payments through Stripe
+      or Turmite.
+    </p>
+    <table>
+      <tbody>
+        <tr>
+          <th scope="row">Hosted service</th>
+          <td>Internet Technology Services LLC</td>
+        </tr>
+        <tr>
+          <th scope="row">Source code</th>
+          <td>
+            <a href="https://github.com/loruorg/refercent">loruorg/refercent</a>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">License</th>
+          <td>GNU Affero General Public License v3.0</td>
+        </tr>
+        <tr>
+          <th scope="row">Support</th>
+          <td>
+            <a href="mailto:support@refercent.com">support@refercent.com</a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <h2>Who pays partners?</h2>
+    <p>
+      The company that runs each program sends the money. Refercent tracks the balance and records
+      the payment reference.
+    </p>
+    <h2>Where does my data go?</h2>
+    <p>
+      If you{' '}
+      <a href="https://github.com/loruorg/refercent#self-host-refercent">host Refercent yourself</a>
+      , your PostgreSQL database holds the records. For hosted accounts, see the{' '}
+      <a href="/privacy">privacy policy</a>.
+    </p>
+    <h2>How can I join a program?</h2>
+    <p>
+      Find a company in the <a href="/programs">program directory</a> and read its commission rules
+      before you apply.
+    </p>
+  </main>
+</Layout>

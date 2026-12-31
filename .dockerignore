@@ -1,0 +1,17 @@
+**
+!src/
+!src/**
+!migrations/
+!migrations/**
+!Cargo.toml
+!Cargo.lock
+!web/
+!web/src/
+!web/src/**
+!web/public/
+!web/public/**
+!web/package*.json
+!web/astro.config.mjs
+!web/scripts/
+!web/scripts/**
+!web/tsconfig.json

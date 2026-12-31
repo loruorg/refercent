@@ -1,0 +1,34 @@
+---
+import Layout from '../layouts/Layout.astro';
+import '../portal/style.css';
+---
+
+<Layout
+  title="Partner portal"
+  description="Get your referral links, check commissions and download payout statements for the programs you joined."
+  app
+>
+  <main class="rc-portal" id="portal">
+    <nav class="rc-row" aria-label="Partner account">
+      <a href="/" class="rc-brand">
+        <img src="/mark.svg" alt="" width="32" height="32" />
+        Refercent
+      </a>
+      <a href="/programs">Find programs</a>
+      <span id="rc-account"></span>
+    </nav>
+    <header class="rc-intro">
+      <h1>Partner portal</h1>
+      <p id="rc-intro">
+        Get your referral links, check your earnings and download payout statements.
+      </p>
+    </header>
+    <div id="rc-notice" role="status"></div>
+    <div id="rc-content">
+      <noscript>Turn on JavaScript to open your partner account.</noscript>
+    </div>
+  </main>
+</Layout>
+<script>
+  import '../portal/portal';
+</script>

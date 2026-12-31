@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: refercent
+      POSTGRES_USER: refercent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/configure.sh first}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "refercent", "-d", "refercent"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  refercent:
+    build:
+      context: .
+      args:
+        SITE_URL: ${SITE_URL:-http://localhost:8080}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DATABASE_URL: postgres://refercent:${POSTGRES_PASSWORD}@db:5432/refercent
+      SITE_URL: ${SITE_URL:-http://localhost:8080}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Run ./scripts/configure.sh first}
+volumes:
+  postgres:

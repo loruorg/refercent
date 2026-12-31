@@ -1,0 +1,51 @@
+name: CLA
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: cla-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agreement:
+    name: Contributor agreement
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the pull request description
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import sys
+
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+              pr = json.load(event)["pull_request"]
+
+          if pr["user"]["login"] == "dependabot[bot]":
+              sys.exit(0)
+          if pr["author_association"] in {"OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"}:
+              sys.exit(0)
+
+          agreement = (
+              "I agree to the [Refercent Contributor License Agreement]"
+              "(https://github.com/loruorg/refercent/blob/main/CONTRIBUTOR_LICENSE_AGREEMENT.md)."
+          )
+          body = re.sub(r"<!--.*?(?:-->|\Z)", "", pr.get("body") or "", flags=re.S)
+          fence = None
+          for line in body.splitlines():
+              if fence:
+                  if line.strip().startswith(fence):
+                      fence = None
+              elif line.lstrip().startswith(("```", "~~~")):
+                  fence = line.lstrip()[:3]
+              elif line.rstrip() in {"- [x] " + agreement, "- [X] " + agreement}:
+                  sys.exit(0)
+
+          print("::error::Read the Refercent Contributor License Agreement. If you agree, check the box in the pull request description. The original line is in .github/pull_request_template.md.")
+          sys.exit(1)

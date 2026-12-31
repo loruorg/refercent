@@ -1,0 +1,206 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Open source affiliate software for Stripe and Turmite | Refercent"
+  description="Track affiliate links, match sales to partners and calculate commissions from Stripe and Turmite payments. Run Refercent on your server or use the hosted service."
+>
+  <main class="container">
+    <section class="hero">
+      <div>
+        <h1>Run your own affiliate program.</h1>
+        <p>
+          Give partners a link. Refercent tracks their sales through Stripe and Turmite and shows
+          how much you owe each partner.
+        </p>
+        <div class="actions-row">
+          <a class="button" href="/app?mode=signup">
+            Create a program <span aria-hidden="true">→</span>
+          </a>
+          <a
+            class="button secondary"
+            href="https://github.com/loruorg/refercent#self-host-refercent"
+          >
+            Self-host
+          </a>
+        </div>
+      </div>
+      <img
+        class="art"
+        src="/hero.svg"
+        width="600"
+        height="480"
+        fetchpriority="high"
+        alt="Three linked coins with the Refercent mark."
+      />
+    </section>
+    <section class="example">
+      <div class="copy">
+        <h2>How much does a referral earn?</h2>
+        <p>
+          Change the order amount or commission rate. Refunds reduce the commission, even after you
+          pay a partner.
+        </p>
+        <a href="/docs">Connect your checkout</a>
+      </div>
+      <div class="calculator">
+        <label for="sale">
+          Order amount{' '}
+          <output id="amount" for="sale">
+            $200
+          </output>
+        </label>
+        <input type="range" id="sale" min="10" max="1000" step="10" value="200" />
+        <label for="rate">
+          Commission rate{' '}
+          <output id="percent" for="rate">
+            20%
+          </output>
+        </label>
+        <input type="range" id="rate" min="1" max="100" value="20" />
+        <div class="result">
+          Partner earns{' '}
+          <output id="commission" for="sale rate">
+            $40.00
+          </output>
+        </div>
+      </div>
+    </section>
+    <section class="use">
+      <div>
+        <h2>Show partners the numbers.</h2>
+        <p>
+          Partners can build links for each channel, check sales and download payout statements from
+          their portal.
+        </p>
+        <a href="/programs">Browse programs</a>
+      </div>
+      <div>
+        <h2>Check each payout.</h2>
+        <p>
+          Open a sale to see which link or coupon earned the commission. Review refunds and export
+          the balance before you send money.
+        </p>
+        <a href="/pricing">Compare hosting options</a>
+      </div>
+    </section>
+  </main>
+</Layout>
+<style>
+  .hero,
+  .example,
+  .use {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 4%;
+  }
+  .hero {
+    padding-block: clamp(2rem, 5vw, 5rem) clamp(3rem, 7vw, 7rem);
+  }
+  .hero h1 {
+    font-size: clamp(3rem, 5.05vw, 4.65rem);
+    line-height: 1.01;
+    font-weight: 725;
+    max-width: 15ch;
+  }
+  .art {
+    width: 100%;
+    height: auto;
+  }
+  .hero p,
+  .copy p,
+  .use p {
+    font-size: clamp(1.05rem, 1.4vw, 1.23rem);
+    margin: 1.5rem 0 1.9rem;
+    color: var(--muted);
+    max-width: 42ch;
+    line-height: 1.55;
+  }
+  .example {
+    padding: clamp(1.5rem, 5vw, 4.5rem);
+    gap: 10%;
+    border-radius: 1.7rem;
+    background: var(--surface);
+  }
+  .copy a,
+  .use a {
+    font-weight: 600;
+  }
+  .calculator {
+    display: grid;
+    gap: 0.65rem;
+  }
+  .calculator label,
+  .result {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1rem;
+    font-weight: 550;
+  }
+  .calculator input {
+    accent-color: var(--accent);
+    width: 100%;
+    margin: 0 0 0.85rem;
+    height: 1.5rem;
+    cursor: pointer;
+  }
+  .calculator output {
+    font-weight: 650;
+  }
+  .result output {
+    font: 700 2rem/1 var(--display);
+    color: var(--accent);
+  }
+  .use {
+    gap: 10%;
+    align-items: start;
+    margin-block: clamp(4rem, 8vw, 7rem);
+    padding-inline: clamp(0.5rem, 5vw, 4.5rem);
+  }
+  @media (max-width: 760px) {
+    .hero,
+    .example,
+    .use {
+      grid-template-columns: 1fr;
+      gap: 2.25rem;
+    }
+    .hero {
+      padding-top: 3rem;
+      gap: 1rem;
+    }
+    .hero h1 {
+      font-size: clamp(2.65rem, 10.6vw, 3.85rem);
+    }
+    .art {
+      width: min(100%, 24rem);
+      justify-self: center;
+    }
+    .actions-row .button {
+      padding: 0.82rem 1.05rem;
+      font-size: 0.9rem;
+    }
+    .use {
+      gap: 3.5rem;
+    }
+    .result output {
+      font-size: 1.55rem;
+    }
+  }
+</style>
+<script>
+  const sale = document.querySelector<HTMLInputElement>('#sale')!;
+  const rate = document.querySelector<HTMLInputElement>('#rate')!;
+  function calculate() {
+    const amount = Number(sale.value);
+    const percent = Number(rate.value);
+    const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    document.querySelector('output#amount')!.textContent = '$' + amount.toLocaleString('en-US');
+    document.querySelector('output#percent')!.textContent = percent + '%';
+    document.querySelector('output#commission')!.textContent = usd.format((amount * percent) / 100);
+  }
+  sale.addEventListener('input', calculate);
+  rate.addEventListener('input', calculate);
+</script>

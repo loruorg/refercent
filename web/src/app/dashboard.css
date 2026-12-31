@@ -1,0 +1,754 @@
+.merchant {
+  --control: 2.375rem;
+  --gutter: clamp(1rem, 3vw, 3rem);
+  --depth: 0 12px 48px color-mix(in srgb, var(--text) 10%, transparent);
+  width: min(100%, 98rem);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+  color: var(--text);
+  font: 0.9rem/1.55 var(--font);
+  overflow-wrap: anywhere;
+}
+
+.merchant [hidden] {
+  display: none !important;
+}
+.merchant :where(p, h1, h2, form, nav, section, footer, aside, header, main) {
+  margin: 0;
+  padding: 0;
+  width: auto;
+  max-width: none;
+}
+
+.merchant h1 {
+  font-size: clamp(1.85rem, 3vw, 2.375rem);
+  line-height: 1.1;
+}
+.merchant h2 {
+  font-size: 1.275rem;
+  line-height: 1.25;
+}
+.merchant h1,
+.merchant h2 {
+  text-wrap: balance;
+}
+.merchant small,
+.merchant .hint {
+  color: var(--muted);
+  font-size: 0.8625rem;
+}
+.merchant a {
+  color: inherit;
+}
+.merchant a.inline-link,
+.merchant .hint a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.merchant a.inline-link:hover,
+.merchant .hint a:hover {
+  text-decoration: underline;
+}
+.merchant a:focus-visible,
+.merchant :is(input, button, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.merchant :where(input:not([type='checkbox'], [type='range']), select, textarea) {
+  min-height: var(--control);
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 0.55rem 0.8rem;
+  color: var(--text);
+  background-color: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.merchant input::placeholder,
+.merchant textarea::placeholder {
+  color: var(--muted);
+}
+.merchant select {
+  cursor: pointer;
+  max-width: min(100%, 17rem);
+  width: auto;
+}
+.merchant textarea {
+  resize: vertical;
+  width: 100%;
+}
+.merchant :is(input, select, textarea):hover {
+  border-color: var(--muted);
+}
+.merchant button {
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.merchant :is(.primary, .quiet) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  min-height: var(--control);
+  max-width: 100%;
+  padding: 0.5rem 1rem;
+  border-radius: 99rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  background: var(--soft);
+  color: var(--text);
+}
+.merchant .primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.merchant .primary:hover {
+  background: var(--accent-hover);
+}
+.merchant .quiet:hover {
+  background: color-mix(in srgb, var(--text) 13%, var(--bg));
+}
+.merchant .text {
+  color: var(--accent);
+  text-align: left;
+  font-weight: 600;
+}
+.merchant .text:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.merchant button:disabled {
+  cursor: wait;
+  color: var(--muted);
+}
+.merchant button.primary:disabled {
+  background: var(--soft);
+}
+.merchant .jump {
+  position: absolute;
+  top: -10rem;
+  z-index: 10;
+}
+.merchant .jump:focus {
+  top: 1rem;
+  padding: 1rem;
+  background: var(--bg);
+}
+
+.merchant :is(.actions, .spread, .filters, .toolbar, .wordmark, .nav-item, .portal) {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+.merchant :is(.actions, .spread, .filters) {
+  flex-wrap: wrap;
+}
+.merchant :is(.spread, .toolbar) {
+  justify-content: space-between;
+}
+.merchant :is(.actions, .spread, .filters) > * {
+  min-width: 0;
+}
+.merchant :is(.stack, .compact, .identity, .field, .screen, .copy, .grid-view) {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  gap: 1rem;
+}
+.merchant :is(.stack, .screen) > * {
+  min-width: 0;
+}
+.merchant .stack > a {
+  justify-self: start;
+}
+.merchant .screen {
+  gap: 2rem;
+}
+.merchant .compact,
+.merchant .copy,
+.merchant .field {
+  gap: 0.4rem;
+}
+.merchant .identity {
+  gap: 0.125rem;
+}
+.merchant .identity > span {
+  font-weight: 600;
+}
+.merchant .pair {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.merchant .pair > .panel {
+  height: 100%;
+}
+.merchant .panel,
+.merchant .empty {
+  min-width: 0;
+  padding: clamp(1rem, 2.35vw, 1.75rem);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.merchant .empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+.merchant .field {
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.merchant .field :is(input, select, textarea) {
+  font-weight: 400;
+  width: 100%;
+  max-width: 100%;
+}
+.merchant .check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  cursor: pointer;
+}
+.merchant input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+}
+.merchant .sample {
+  background: var(--surface);
+  font:
+    0.84rem/1.55 ui-monospace,
+    monospace;
+}
+.merchant .error {
+  color: var(--danger);
+}
+.merchant :is(.error, #notice):empty {
+  display: none;
+}
+.merchant #notice {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.75rem 1.25rem;
+  background: var(--text);
+  color: var(--bg);
+  border-radius: 1rem;
+  box-shadow: var(--depth);
+}
+.merchant .sheet {
+  width: min(31rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1rem, 4vw, 1.625rem);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--depth);
+  border: 0;
+  border-radius: var(--radius);
+  margin: auto;
+  overscroll-behavior: contain;
+}
+.merchant .sheet[open] {
+  display: grid;
+  gap: 1.25rem;
+}
+.merchant .sheet::backdrop {
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+}
+.merchant :is(.sheet, .stack) > .primary {
+  width: 100%;
+}
+body:has(.merchant dialog[open]) {
+  overflow: hidden;
+}
+
+.merchant .toolbar,
+.merchant #entry > .wordmark {
+  min-height: 5.5rem;
+}
+.merchant .wordmark {
+  width: max-content;
+  gap: 0.75rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.merchant #entry {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.merchant .auth {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: var(--gutter);
+  flex: 1;
+  padding-block: 2rem;
+}
+.merchant .auth main {
+  width: min(100%, 23rem);
+  justify-self: center;
+}
+.merchant .auth h1 {
+  margin-bottom: 1.75rem;
+}
+.merchant .auth :is(input, button) {
+  min-height: 2.875rem;
+  font-size: 1rem;
+}
+.merchant .auth main > a {
+  margin-top: 1rem;
+  display: inline-block;
+}
+.merchant .auth-art {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  background: var(--surface);
+  border-radius: calc(var(--radius) * 1.5);
+}
+.merchant .auth-art img {
+  width: min(55%, 20rem);
+  height: auto;
+}
+.merchant #entry footer {
+  gap: 1.5rem;
+  margin-block: 1.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.merchant #account {
+  max-width: min(25vw, 14rem);
+  overflow-wrap: anywhere;
+}
+.merchant #menu {
+  display: none;
+}
+.merchant .shell {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: var(--gutter);
+  align-items: start;
+}
+.merchant #navigation {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 0.5rem;
+}
+.merchant #switcher {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1.5rem;
+}
+.merchant #switcher .identity {
+  margin-left: 0.75rem;
+}
+.merchant #switcher select {
+  width: 100%;
+  max-width: 100%;
+}
+.merchant #sections {
+  display: grid;
+  gap: 0.125rem;
+}
+.merchant .nav-item,
+.merchant .portal {
+  gap: 0.875rem;
+  min-height: var(--control);
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.8rem;
+  line-height: 1.25;
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+.merchant .nav-item:is(:hover, [aria-current]),
+.merchant .portal:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.merchant .nav-item[aria-current] {
+  font-weight: 650;
+}
+.merchant .nav-item svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.merchant .nav-item[aria-current] svg {
+  stroke: var(--accent);
+}
+.merchant .nav-item:is([data-page='traffic'], [data-page='integrations']),
+.merchant .portal {
+  margin-top: 1.5rem;
+}
+.merchant #content {
+  min-width: 0;
+  padding: 1rem 0 6rem;
+  outline: none;
+}
+.merchant [aria-busy='true'] {
+  cursor: progress;
+}
+.merchant .intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(1.4rem, 4vw, 3rem);
+}
+.merchant .intro h2 {
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+.merchant .intro .stack {
+  max-width: 26rem;
+}
+.merchant .intro .primary {
+  justify-self: start;
+  width: max-content;
+}
+.merchant .intro img {
+  height: auto;
+  width: min(25%, 10rem);
+}
+
+.merchant .filters input {
+  width: min(16rem, 100%);
+}
+.merchant .mobile-sort {
+  display: none;
+}
+.merchant .filters button {
+  margin-left: auto;
+}
+.merchant .table-wrap {
+  overflow: auto;
+  min-width: 0;
+}
+.merchant table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.merchant :is(td, th) {
+  padding: 0.7rem 0.8rem;
+  border: 0;
+  text-align: left;
+  min-width: 5rem;
+  max-width: 19rem;
+}
+.merchant th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.81rem;
+}
+.merchant th,
+.merchant tr:hover td {
+  background: var(--surface);
+}
+.merchant td:first-child,
+.merchant th:first-child {
+  border-radius: 0.75rem 0 0 0.75rem;
+}
+.merchant td:last-child,
+.merchant th:last-child {
+  border-radius: 0 0.75rem 0.75rem 0;
+}
+.merchant .sort {
+  white-space: nowrap;
+  text-align: inherit;
+}
+.merchant [aria-sort='ascending'] .sort::after {
+  content: ' ↑';
+}
+.merchant [aria-sort='descending'] .sort::after {
+  content: ' ↓';
+}
+.merchant :is(th, td).numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.merchant td .actions {
+  flex-wrap: nowrap;
+}
+.merchant td :is(.quiet, .primary) {
+  white-space: nowrap;
+  max-width: none;
+}
+.merchant .state {
+  display: inline-block;
+}
+.merchant .state::first-letter {
+  text-transform: uppercase;
+}
+.merchant
+  .state:is(
+    [data-value='approved'],
+    [data-value='active'],
+    [data-value='paid'],
+    [data-value='connected']
+  ) {
+  color: var(--accent);
+}
+.merchant .state:is([data-value='rejected'], [data-value='disputed'], [data-value='suspended']) {
+  color: var(--danger);
+}
+
+.merchant .metrics,
+.merchant .summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.75rem), 1fr));
+  gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.merchant .summary {
+  padding-inline: 0.5rem;
+}
+.merchant .metric {
+  display: grid;
+  text-align: left;
+  gap: 0.1rem;
+  padding: 0.75rem;
+  color: var(--muted);
+  border-radius: 0.875rem;
+}
+.merchant .metric:hover {
+  background: var(--soft);
+}
+.merchant .metric[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--accent);
+}
+.merchant .metric span,
+.merchant .amount {
+  font-weight: 650;
+  font-size: clamp(1.25rem, 1.6vw, 1.625rem);
+  color: var(--text);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.merchant .trend output {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: right;
+}
+.merchant .plot-control {
+  position: relative;
+}
+.merchant .plot {
+  cursor: crosshair;
+  height: clamp(8rem, 19vw, 14rem);
+  display: flex;
+  gap: min(0.35vw, 0.25rem);
+}
+.merchant .column {
+  flex: 1;
+  position: relative;
+}
+.merchant .column span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--accent);
+  border-radius: 0.25rem 0.25rem 0 0;
+}
+.merchant .column.chosen span {
+  background: var(--text);
+}
+.merchant input[type='range'] {
+  appearance: none;
+  display: block;
+  height: 1.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: ew-resize;
+  background: transparent;
+  accent-color: var(--accent);
+  border: 0;
+}
+.merchant input[type='range']::-webkit-slider-runnable-track {
+  background: var(--line);
+  height: 3px;
+}
+.merchant input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 100%;
+  background: var(--accent);
+  margin-top: -0.35rem;
+}
+@media (max-width: 60rem) {
+  .merchant .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .merchant #navigation {
+    display: none;
+    position: static;
+    max-height: none;
+  }
+  .merchant #navigation.open {
+    display: block;
+  }
+  .merchant #sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .merchant .nav-item:is([data-page='traffic'], [data-page='integrations']) {
+    margin-top: 0;
+  }
+  .merchant #menu {
+    display: inline-flex;
+  }
+}
+@media (max-width: 42rem) {
+  .merchant .auth {
+    grid-template-columns: 1fr;
+  }
+  .merchant .auth-art,
+  .merchant .intro img {
+    display: none;
+  }
+  .merchant .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .merchant .screen {
+    gap: 1.5rem;
+  }
+  .merchant .toolbar,
+  .merchant #entry > .wordmark {
+    min-height: 4.5rem;
+  }
+  .merchant .toolbar .actions {
+    gap: 0.4rem;
+  }
+  .merchant .toolbar .quiet {
+    padding-inline: 0.7rem;
+  }
+  .merchant .filters input {
+    flex: 1 1 100%;
+  }
+  .merchant .mobile-sort {
+    display: block;
+    max-width: 11rem;
+  }
+  .merchant .table-wrap {
+    overflow: visible;
+  }
+  .merchant table,
+  .merchant tbody,
+  .merchant tr {
+    display: grid;
+    gap: 0.8rem;
+  }
+  .merchant thead {
+    display: none;
+  }
+  .merchant tr {
+    gap: 0.45rem;
+    border-radius: var(--radius);
+    padding: 1rem;
+    background: var(--surface);
+  }
+  .merchant td,
+  .merchant td.numeric {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    text-align: right;
+    white-space: normal;
+  }
+  .merchant td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    flex-shrink: 0;
+    font-variant-numeric: normal;
+  }
+  .merchant td[data-label=''] {
+    justify-content: flex-start;
+  }
+  .merchant td[data-label='']::before,
+  .merchant td:empty {
+    display: none;
+  }
+  .merchant td .actions {
+    flex-wrap: wrap;
+  }
+  .merchant td .text {
+    text-align: right;
+  }
+  .merchant td :is(.quiet, .primary) {
+    max-width: 100%;
+  }
+  .merchant :is(.field, input, select, textarea) {
+    font-size: 1rem;
+  }
+  .merchant .sheet {
+    margin-bottom: 0.75rem;
+  }
+  .merchant .metric {
+    padding: 0.5rem;
+  }
+  .merchant .panel .stack,
+  .merchant .spread > .actions {
+    max-width: 100%;
+  }
+  .merchant .nav-item {
+    gap: 0.5rem;
+    padding-inline: 0.4rem;
+  }
+  .merchant .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (pointer: coarse) {
+  .merchant {
+    --control: 2.75rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .merchant :is(button, a) {
+    transition:
+      color 130ms ease,
+      background-color 130ms ease;
+  }
+  .merchant .sheet[open] {
+    animation: sheet-arrive 180ms ease-out;
+  }
+  @keyframes sheet-arrive {
+    from {
+      transform: translateY(0.625rem);
+    }
+  }
+}

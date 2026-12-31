@@ -1,0 +1,32 @@
+---
+import Layout from '../layouts/Layout.astro';
+import '../portal/style.css';
+---
+
+<Layout
+  title="Affiliate programs"
+  description="Find affiliate programs and compare commissions, referral windows and payout terms. Apply to a program with your Refercent account."
+>
+  <main class="rc-portal" id="directory">
+    <header class="rc-intro">
+      <h1>Affiliate programs</h1>
+      <p>Compare commissions and payment terms before you apply.</p>
+      <a href="/partners">My partner portal</a>
+    </header>
+    <form action="/programs" class="rc-search" role="search">
+      <label>
+        Find a program
+        <input type="search" name="q" maxlength="96" placeholder="Name, website or topic" />
+      </label>
+      <button type="submit" class="button">
+        Search
+      </button>
+    </form>
+    <section id="rc-results" aria-label="Programs" aria-live="polite">
+      <noscript>Turn on JavaScript to see which programs accept applications.</noscript>
+    </section>
+  </main>
+</Layout>
+<script>
+  import '../portal/directory';
+</script>

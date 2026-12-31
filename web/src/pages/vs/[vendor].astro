@@ -1,0 +1,14 @@
+---
+import Comparison from '../../components/Comparison.astro';
+import { vendors, type Vendor } from '../../facts/competitors';
+
+export function getStaticPaths() {
+  return vendors.map((vendor) => ({ params: { vendor }, props: { vendor } }));
+}
+
+interface Props {
+  vendor: Vendor;
+}
+---
+
+<Comparison kind="comparison" vendor={Astro.props.vendor} />

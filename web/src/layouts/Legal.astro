@@ -1,0 +1,17 @@
+---
+import Layout from './Layout.astro';
+interface Props {
+  frontmatter: { title: string; description: string; updated: string };
+}
+const { title, description, updated } = Astro.props.frontmatter;
+---
+
+<Layout title={title} description={description}>
+  <main class="prose">
+    <h1>{title}</h1>
+    <p>
+      <time datetime={updated}>{updated}</time>
+    </p>
+    <slot />
+  </main>
+</Layout>

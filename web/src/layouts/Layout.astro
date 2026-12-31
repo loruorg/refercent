@@ -1,0 +1,170 @@
+---
+import '../styles/global.css';
+import { plans } from '../facts/plans';
+interface Props {
+  title: string;
+  description: string;
+  app?: boolean;
+}
+const { title, description, app = false } = Astro.props;
+const site = Astro.site!;
+const hosted = site.hostname === 'refercent.com';
+const path = Astro.url.pathname.replace(/(?:\/index)?\.html$/, '').replace(/\/$/, '') || '/';
+const canonical = new URL(path, site).href;
+const heading = title.includes('Refercent') ? title : title + ' | Refercent';
+const source = 'https://github.com/loruorg/refercent';
+const links = [
+  ['Programs', '/programs'],
+  ['Pricing', '/pricing'],
+  ['Docs', '/docs'],
+  ['GitHub', source],
+  ...(hosted ? [['Blog', 'https://blog.refercent.com']] : []),
+];
+const footer = [
+  ...links,
+  ['LLMs', '/llms.txt'],
+  ['Partner portal', '/partners'],
+  ['Compare', '/best-affiliate-software'],
+  ['About', '/about'],
+  ['Terms', '/terms'],
+  ['Privacy', '/privacy'],
+];
+const org = new URL('/#organization', site).href;
+const home = new URL('/#site', site).href;
+const graph = [
+  {
+    '@type': 'Organization',
+    '@id': org,
+    name: 'Refercent',
+    url: site.href,
+    logo: new URL('/favicon.svg', site).href,
+    sameAs: [source],
+  },
+  { '@type': 'WebSite', '@id': home, name: 'Refercent', url: site.href, publisher: { '@id': org } },
+  ...(path !== '/'
+    ? [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Refercent', item: site.href },
+            { '@type': 'ListItem', position: 2, name: title, item: canonical },
+          ],
+        },
+      ]
+    : []),
+  ...(['/', '/pricing'].includes(path)
+    ? [
+        {
+          '@type': 'SoftwareApplication',
+          '@id': new URL('/#software', site).href,
+          name: 'Refercent',
+          description,
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'Web',
+          url: site.href,
+          license: source + '/blob/main/LICENSE',
+          publisher: { '@id': org },
+          ...(hosted
+            ? {
+                offers: plans.map((plan) => ({
+                  '@type': 'Offer',
+                  name: plan.name,
+                  price: plan.price,
+                  priceCurrency: 'USD',
+                  url: new URL('/pricing', site).href,
+                })),
+              }
+            : {}),
+        },
+      ]
+    : []),
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{heading}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {!app && path !== '/404' && (
+      <link
+        rel="alternate"
+        type="text/markdown"
+        href={new URL((path === '/' ? '/index' : path) + '.md', site).href}
+      />
+    )}
+    <link rel="canonical" href={canonical} />
+    {(app || path === '/404') && <meta name="robots" content="noindex,nofollow" />}
+    <meta property="og:title" content={heading} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/share.png', site).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {!app && (
+      <script
+        is:inline
+        type="application/ld+json"
+        set:html={JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(
+          /</g,
+          '\\u003c',
+        )}
+      />
+    )}
+    {hosted && !app && (
+      <script
+        is:inline
+        defer
+        data-site="66"
+        data-strip-query="true"
+        data-spa="false"
+        data-outbound="false"
+        data-downloads="false"
+        src="https://api.micaforge.com/mf.js"
+      ></script>
+    )}
+  </head>
+  <body>
+    {!app && (
+      <header class="topbar">
+        <a class="site-brand" href="/">
+          <img src="/mark.svg" width="34" height="34" alt="" />
+          Refercent
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          {links.map(([label, href]) => (
+            <a href={href}>{label}</a>
+          ))}
+        </nav>
+        <details class="mobile-nav">
+          <summary>Menu</summary>
+          <nav aria-label="Mobile">
+            {links.map(([label, href]) => (
+              <a href={href}>{label}</a>
+            ))}
+          </nav>
+        </details>
+        <a class="button" href="/app">
+          Sign in
+        </a>
+      </header>
+    )}
+    <slot />
+    {!app && (
+      <footer class="site-footer">
+        <a class="site-brand" href="/">
+          <img src="/mark.svg" width="30" height="30" alt="" />
+          Refercent
+        </a>
+        <nav class="footer-nav" aria-label="Footer">
+          {footer.map(([label, href]) => (
+            <a href={href}>{label}</a>
+          ))}
+        </nav>
+      </footer>
+    )}
+  </body>
+</html>

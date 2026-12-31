@@ -1,0 +1,257 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { plans } from '../facts/plans';
+import {
+  buyerGuide,
+  checked,
+  comparisons,
+  otherOptions,
+  services,
+  vendors,
+  version,
+  type Vendor,
+} from '../facts/competitors';
+
+type Props =
+  { kind: 'guide'; vendor?: never } | { kind: 'comparison' | 'alternatives'; vendor: Vendor };
+
+const { kind, vendor } = Astro.props;
+const page =
+  kind === 'guide'
+    ? buyerGuide
+    : kind === 'comparison'
+      ? comparisons[vendor]
+      : otherOptions[vendor];
+const root = Astro.site ?? Astro.url;
+const url = new URL(Astro.url.pathname.replace(/(?:\/index)?\.html$/, ''), root).href;
+const organization = { '@id': new URL('/#organization', root).href };
+const hosted = plans.map((plan) => ({
+  ...plan,
+  terms: `$${plan.price} per month for ${plan.programs} active ${plan.programs === 1 ? 'program' : 'programs'}`,
+}));
+const hostedPlan = hosted.find(
+  ({ id }) => id === (vendor === 'tolt' || vendor === 'firstpromoter' ? 'growth' : 'starter'),
+);
+if (!hostedPlan) throw new Error('Check the hosted Starter and Growth plan IDs.');
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Article',
+      '@id': url + '#article',
+      headline: page.title,
+      description: page.description,
+      url,
+      dateModified: checked,
+      mainEntityOfPage: url,
+      author: organization,
+      publisher: organization,
+      isPartOf: { '@id': new URL('/#site', root).href },
+      image: new URL('/share.png', root).href,
+      citation: page.sources.map((key) => services[key].url),
+    },
+    {
+      '@type': 'FAQPage',
+      '@id': url + '#faq',
+      isPartOf: { '@id': url + '#article' },
+      mainEntity: page.questions.map(([name, text]) => ({
+        '@type': 'Question',
+        name,
+        acceptedAnswer: { '@type': 'Answer', text },
+      })),
+    },
+  ],
+};
+---
+
+<Layout title={page.title} description={page.description}>
+  <main class="prose">
+    <article>
+      <h1>{page.title}</h1>
+      <p class="lead">{page.description}</p>
+      <table aria-label={page.title}>
+        <thead>
+          <tr>
+            {page.columns.map((label) => (
+              <th scope="col">{label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {page.rows.map(([label, left, right]) => (
+            <tr>
+              <th scope="row">{label}</th>
+              <td>{left}</td>
+              <td>{right}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="method">
+        {kind === 'comparison'
+          ? 'We compare self-hosted Refercent with the entry plan. The limit applies to sales that partners bring in.'
+          : 'We compare entry plans before taxes and transfer fees. Dollar amounts are in USD.'}
+      </p>
+      <p class="sources">
+        {page.sources.map((key) => (
+          <a href={services[key].url}>
+            {key === 'refercent' ? `Refercent ${version} source` : `${services[key].name} pricing`}
+          </a>
+        ))}
+      </p>
+      {root.hostname === 'refercent.com' &&
+        (vendor ? (
+          <p>
+            <a href="/pricing">Hosted Refercent {hostedPlan.name}</a> costs {hostedPlan.terms}.{' '}
+            Refercent charges no fee on partner revenue.
+          </p>
+        ) : (
+          <section>
+            <h2>What does hosted Refercent cost?</h2>
+            <p>
+              The <a href="/pricing">hosted plans</a> use the number of active programs. Refercent
+              charges no fee on partner revenue.
+            </p>
+            <ul>
+              {hosted.map((plan) => (
+                <li>
+                  {plan.name} costs {plan.terms}.
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      {kind === 'guide' && (
+        <section>
+          <h2>Which service fits your program?</h2>
+          <dl>
+            <dt>
+              <a href="/docs">Refercent</a>
+            </dt>
+            <dd>{services.refercent.fit}</dd>
+            {vendors.map((key) => (
+              <>
+                <dt>
+                  <a href={`/vs/${key}`}>{services[key].name}</a>
+                </dt>
+                <dd>
+                  {services[key].fit}{' '}
+                  <a href={`/alternatives/${key}`}>{services[key].name} alternatives</a>
+                </dd>
+              </>
+            ))}
+          </dl>
+        </section>
+      )}
+      <h2>{page.heading}</h2>
+      {page.paragraphs.map((paragraph) => (
+        <p>{paragraph}</p>
+      ))}
+      <h2 id="faq">Common questions</h2>
+      {page.questions.map(([question, answer]) => (
+        <section>
+          <h3>{question}</h3>
+          <p>{answer}</p>
+        </section>
+      ))}
+      <nav aria-label="Related guides">
+        {vendor && (
+          <>
+            {kind === 'comparison' ? (
+              <a href={`/alternatives/${vendor}`}>{otherOptions[vendor].title}</a>
+            ) : (
+              <a href={`/vs/${vendor}`}>{comparisons[vendor].title}</a>
+            )}
+            <a href="/best-affiliate-software">Compare all five services</a>
+          </>
+        )}
+        <a href="/docs">Set up Refercent</a>
+      </nav>
+    </article>
+  </main>
+  <script
+    type="application/ld+json"
+    is:inline
+    set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')}
+  />
+</Layout>
+
+<style>
+  .lead {
+    font-size: clamp(1.1rem, 2vw, 1.35rem);
+    line-height: 1.5;
+  }
+  .prose table {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+    border-collapse: separate;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    margin-block: 2rem 0.75rem;
+  }
+  .prose th,
+  .prose td {
+    white-space: normal;
+    vertical-align: top;
+    text-align: left;
+    padding: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+  th:first-child {
+    width: 29%;
+  }
+  thead th {
+    background: var(--soft);
+  }
+  thead th:first-child {
+    border-radius: var(--radius) 0 0 var(--radius);
+  }
+  thead th:last-child {
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+  .method,
+  .sources {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .sources,
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.2rem;
+  }
+  nav {
+    margin-top: 2.5rem;
+  }
+  dt {
+    margin-top: 1.25rem;
+    font-weight: 650;
+  }
+  dd {
+    margin: 0.25rem 0 0;
+  }
+  section h3 {
+    font-size: 1.1rem;
+    margin-block: 1.5rem 0.35rem;
+  }
+  section p {
+    margin-top: 0;
+  }
+  @media (max-width: 36rem) {
+    .prose table {
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+    .prose th,
+    .prose td {
+      padding: 0.65rem 0.22rem;
+    }
+    th:first-child {
+      width: 31%;
+    }
+  }
+</style>

@@ -1,0 +1,107 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { plans } from '../facts/plans';
+---
+
+<Layout
+  title="Affiliate software pricing | Refercent"
+  description="Host Refercent yourself or pay from $49 per month for managed hosting. Choose a plan by the number of active affiliate programs. No fee on referral revenue."
+>
+  <main class="container">
+    <header>
+      <h1>Affiliate software pricing</h1>
+      <p>Choose how many programs you run. Keep your referral revenue.</p>
+    </header>
+    <section class="options" aria-label="Hosted plans">
+      {plans.map((plan) => (
+        <article>
+          <h2>{plan.name}</h2>
+          <p class="amount">
+            <strong>${plan.price}</strong> per month
+          </p>
+          <p>
+            {plan.programs} active {plan.programs === 1 ? 'program' : 'programs'}
+          </p>
+          <a class="button" href={'/app?mode=signup&plan=' + plan.id + '#billing'}>
+            Choose {plan.name}
+          </a>
+        </article>
+      ))}
+    </section>
+    <section class="info">
+      <h2>What does hosting include?</h2>
+      <p>
+        Each plan includes referral links, coupons, the partner portal, Stripe and Turmite
+        integrations, and payout reports. Refercent charges no percentage of sales. Your payment
+        provider may charge fees.
+      </p>
+      <p>Turmite payments cover 30 days at a time. You decide when to renew.</p>
+      <h2>Can I run it myself?</h2>
+      <p>
+        Yes. Use the same source code and your own database. You pay for your infrastructure and
+        manage backups and updates.
+      </p>
+      <a href="https://github.com/loruorg/refercent#self-host-refercent">
+        Install with Docker Compose
+      </a>
+    </section>
+  </main>
+</Layout>
+<style>
+  header {
+    margin-block: clamp(3rem, 7vw, 6rem) 3rem;
+    text-align: center;
+  }
+  header p {
+    font-size: 1.2rem;
+    color: var(--muted);
+    margin-top: 1.25rem;
+  }
+  .options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.2rem;
+  }
+  article {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: clamp(1.5rem, 3vw, 2.75rem);
+  }
+  article h2 {
+    font-size: 1.4rem;
+  }
+  .amount {
+    margin: 0.8rem 0;
+    font-size: 0.96rem;
+    color: var(--muted);
+  }
+  .amount strong {
+    font: 700 3.25rem var(--display);
+    color: var(--text);
+  }
+  article .button {
+    margin-top: 2rem;
+    width: 100%;
+  }
+  .info {
+    max-width: 44rem;
+    margin: 5rem auto;
+  }
+  .info h2 {
+    font-size: 1.8rem;
+    margin-top: 3rem;
+  }
+  .info p {
+    color: var(--muted);
+    font-size: 1.1rem;
+    margin: 1rem 0;
+  }
+  @media (max-width: 740px) {
+    .options {
+      grid-template-columns: 1fr;
+    }
+    header {
+      text-align: left;
+    }
+  }
+</style>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title} | Refercent</title>
+    <meta name="description" content="{meta}">
+    <link rel="canonical" href="{canonical}">
+    <link rel="icon" type="image/svg+xml" href="{site}/favicon.svg">
+    <link rel="stylesheet" href="{site}/program.css">
+    <meta property="og:title" content="{title}">
+    <meta property="og:description" content="{meta}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{canonical}">
+    <meta property="og:image" content="{site}/share.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{schema}</script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="site-brand" href="{site}/"><img src="{site}/mark.svg" width="34" height="34" alt="">Refercent</a>
+      <a href="{site}/programs">All programs</a>
+    </header>
+    <main class="rc-portal">
+      <header class="rc-intro">
+        <h1>{title}</h1>
+        <p>{description}</p>
+        <a href="{website}" rel="nofollow noopener noreferrer ugc">{host}</a>
+      </header>
+      <section class="rc-section">
+        <h2>Program terms</h2>
+        <dl class="rc-facts">
+          <div><dt>Commission</dt><dd>{rate}</dd></div>
+          <div><dt>Eligible payments</dt><dd>{duration}</dd></div>
+          <div><dt>Referral window</dt><dd>{referral}</dd></div>
+          <div><dt>Credit goes to</dt><dd>{credit}</dd></div>
+          <div><dt>Hold period</dt><dd>{hold}</dd></div>
+          <div><dt>Minimum order</dt><dd>{minimum_order}</dd></div>
+          <div><dt>Minimum payout</dt><dd>{minimum_payout}</dd></div>
+        </dl>
+        <p class="rc-pre">{terms}</p>
+        <a class="button" href="{site}/programs?program={slug}">{application}</a>
+      </section>
+    </main>
+  </body>
+</html>

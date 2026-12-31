@@ -1,0 +1,240 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const title = 'Affiliate tracking for Stripe and Turmite';
+const description =
+  'Add the Refercent tracking script, connect payment webhooks and test commissions. Use the sales API for orders from your own checkout.';
+const site = Astro.site ?? Astro.url;
+const api = new URL(
+  import.meta.env.PUBLIC_API_URL ||
+    (site.hostname === 'refercent.com' ? 'https://api.refercent.com' : site.origin),
+).origin;
+const script = `<script defer src="${site.origin}/track.js"
+  data-api="${api}"></script>`;
+const capture = `<input type="hidden" name="refercent_click" id="referral">
+<script>
+  function copyReferral() {
+    document.getElementById('referral').value =
+      window.Refercent?.clickId || ''
+  }
+  window.addEventListener('refercent:ready', copyReferral)
+  copyReferral()
+</script>`;
+const stripeEvents = [
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'payment_intent.succeeded',
+  'invoice.paid',
+  'invoice_payment.paid',
+  'charge.refunded',
+  'charge.dispute.created',
+  'charge.dispute.closed',
+].join('\n');
+const stripeFields = `{
+  "client_reference_id": "019345de-957e-74d1-9016-589a17bac604",
+  "subscription_data": {
+    "metadata": {
+      "refercent_click": "019345de-957e-74d1-9016-589a17bac604"
+    }
+  }
+}`;
+const register = `POST /api/orders/turmite
+Content-Type: application/json
+Authorization: Bearer <server API key>
+
+{
+  "order_id": "order-1042",
+  "click_id": "019345de-957e-74d1-9016-589a17bac604",
+  "currency": "USD",
+  "amount": 4900
+}`;
+const invoice = `{
+  "order_id": "order-1042",
+  "price_currency": "usd",
+  "price_amount": 49
+}`;
+const manual = `printf 'Authorization: Bearer %s\\n' "$REFERCENT_API_KEY" |
+  curl --fail-with-body ${api}/api/conversions \\
+    --header @- \\
+    --header 'Content-Type: application/json' \\
+    --data '{
+      "order_id": "order-1043",
+      "customer_id": "customer-203",
+      "code": "river",
+      "currency": "USD",
+      "amount": 4900
+    }'`;
+const structured = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: title,
+  description,
+  url: new URL('/docs', site).href,
+  author: { '@id': new URL('/#organization', site).href },
+};
+---
+
+<Layout title={title + ' | Refercent docs'} description={description}>
+  <main class="prose">
+    <article>
+      <h1>{title}</h1>
+      <p class="lead">
+        Refercent links a payment to the partner who sent the customer. Save the click ID when the
+        customer arrives. Pass it to your server at signup or checkout.
+      </p>
+      <p>
+        Use <a href="#stripe">Stripe</a>, <a href="#turmite">Turmite</a> or the{' '}
+        <a href="#api">sales API</a> for each order. If you send the same sale through two
+        providers, Refercent can count it twice.
+      </p>
+
+      <h2 id="tracking">Track a referral</h2>
+      <ol>
+        <li>
+          In <a href="/app#programs">Programs</a>, create a program with your website URL and sale
+          currency. Add an approved partner in <a href="/app#partners">Partners</a>.
+        </li>
+        <li>
+          Open <a href="/app#integrations">Integrations</a>. Copy the tracking script to your
+          landing pages and checkout.
+        </li>
+      </ol>
+      <pre><code>{script}</code></pre>
+      <p>
+        If you{' '}
+        <a href="https://github.com/loruorg/refercent#self-host-refercent">
+          host Refercent yourself
+        </a>
+        , give the API a public HTTPS address so it can receive webhooks.
+      </p>
+      <p>
+        Add this field to the form that starts checkout. It reads{' '}
+        <code>window.Refercent.clickId</code>
+        and listens for <code>refercent:ready</code> if the script finishes later.
+      </p>
+      <pre><code>{capture}</code></pre>
+      <p>
+        If the field is empty, omit the click ID. Get the price and currency from your own order
+        record. Keep API keys and webhook secrets on your server.
+      </p>
+
+      <h2 id="stripe">Connect Stripe</h2>
+      <p>
+        In Integrations, select Connect Stripe. Copy the webhook URL into{' '}
+        <a href="https://docs.stripe.com/webhooks">Stripe Workbench</a> and select these events.
+      </p>
+      <pre><code>{stripeEvents}</code></pre>
+      <p>
+        Paste the endpoint signing secret into Refercent and save the connection. The secret starts
+        with <code>whsec_</code>.
+      </p>
+      <p>
+        When you create a Stripe Checkout Session, send the click ID in{' '}
+        <code>client_reference_id</code>. For subscriptions, also set the subscription metadata.
+        Replace the sample ID in both fields.
+      </p>
+      <pre><code>{stripeFields}</code></pre>
+      <p>
+        For a one-time payment, omit <code>subscription_data</code>. If you already use the
+        reference field, set <code>metadata.refercent_click</code> on the session instead. To credit
+        a partner by coupon, set <code>metadata.refercent_coupon</code> to the coupon code you saved
+        in Partners.
+      </p>
+      <p>
+        For a standalone PaymentIntent, set <code>metadata.refercent_direct</code> to the string{' '}
+        <code>true</code> and set <code>metadata.refercent_click</code>. Omit this flag for Checkout
+        Sessions and invoices.
+      </p>
+      <p>
+        An invoice for $0 earns no commission. Refercent keeps the referral for the first paid
+        invoice. A refund reduces the commission in proportion to the refund amount. An open dispute
+        holds the commission until Stripe reports the result.
+      </p>
+
+      <h2 id="turmite">Connect Turmite</h2>
+      <p>
+        In Integrations, select Connect Turmite. Add the URL as a{' '}
+        <a href="https://turmite.com/docs/webhooks/">project webhook</a> in Turmite. Save the
+        endpoint secret in Refercent. For a per-invoice callback, use the URL as{' '}
+        <code>ipn_callback_url</code> and save the project IPN secret instead.
+      </p>
+      <p>
+        Create an API key in Integrations. Before you create the invoice, send the order from your
+        server to <code>{api}</code>. Use the actual click ID and a unique order ID. This sample
+        registers a $49 order in cents.
+      </p>
+      <pre><code>{register}</code></pre>
+      <p>
+        After Refercent accepts the order, send these fields to <code>POST /v1/invoice</code>
+        on your Turmite server. Turmite expects the price in dollars for this order.
+      </p>
+      <pre><code>{invoice}</code></pre>
+      <p>
+        Refercent checks the order ID, price and currency. Only a <code>finished</code> payment can
+        earn a commission. If the customer tries several coins, only the first settled payment
+        counts. A refund must match that payment ID.
+      </p>
+
+      <h2 id="api">Record sales with the API</h2>
+      <p>
+        Use the sales API when your server confirms the sale. Set <code>REFERCENT_API_KEY</code> to
+        a key from Integrations. Replace <code>river</code> with your approved partner's code. You
+        can send a <code>click_id</code> or <code>coupon</code> in place of <code>code</code>.
+      </p>
+      <pre><code>{manual}</code></pre>
+      <p>
+        Reuse the order ID if you retry a request. Save the returned <code>id</code> to look up the
+        sale. For a renewal, keep the customer ID and send a new order ID.
+      </p>
+      <p>
+        To refund $10 of this sale, send <code>{'{"refunded":1000}'}</code> to{' '}
+        <code>{'POST /api/conversions/{id}/refund'}</code>. Send the total refunded so far. If you
+        refund another $5, send <code>{'{"refunded":1500}'}</code>. For provider sales, issue the
+        refund in Stripe or Turmite.
+      </p>
+
+      <h2 id="test">Check a commission</h2>
+      <ol>
+        <li>
+          Use a separate test workspace with a 20% commission and no minimum order. Open the
+          approved partner's link in a private window.
+        </li>
+        <li>
+          Complete a $49 order in a Stripe sandbox or a Turmite demo server. You can also use the
+          sales API example in your test workspace.
+        </li>
+        <li>
+          In <a href="/app#conversions">Sales</a>, open the order and check the partner and
+          attribution rule. The commission should be $9.80.
+        </li>
+        <li>
+          Replay the payment event. Check that the sale appears once. Refund the full order and
+          check that the commission falls to $0.
+        </li>
+      </ol>
+      <p>
+        If the sale is missing, check the last event in Integrations. Confirm that the partner is
+        approved, the program is active and its currency matches the order.
+      </p>
+    </article>
+  </main>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(structured)} />
+</Layout>
+
+<style>
+  pre {
+    line-height: 1.6;
+  }
+
+  :not(pre) > code {
+    font-size: 0.93em;
+  }
+
+  li + li {
+    margin-top: 0.65em;
+  }
+
+  h2 {
+    scroll-margin-top: 5rem;
+  }
+</style>
