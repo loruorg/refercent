@@ -95,7 +95,6 @@ test('A viewer cannot see private partner fields or change a program', async ({
   const partner = account();
   const code = randomUUID();
   await expect(await request.post('/api/signup', { data: owner })).toBeOK();
-  await expect(await page.request.post('/api/signup', { data: viewer })).toBeOK();
   const program = await request.post('/api/programs', {
     data: {
       name: 'Viewer test',
@@ -121,10 +120,26 @@ test('A viewer cannot see private partner fields or change a program', async ({
       data: { program_id: id, name: 'Partner name', email: partner.email, notes: 'Private notes' },
     }),
   ).toBeOK();
-  await expect(
-    await request.post('/api/team', { data: { email: viewer.email, role: 'viewer' } }),
-  ).toBeOK();
-  await expect(await page.request.post('/api/switch', { data: { workspace_id } })).toBeOK();
+  const invitation = await request.post('/api/team', {
+    data: { email: viewer.email, role: 'viewer' },
+  });
+  await expect(invitation).toBeOK();
+  const link: unknown = await invitation.json();
+  if (!link || typeof link !== 'object' || !('token' in link) || typeof link.token !== 'string')
+    throw new Error('Expected an invitation link.');
+  await page.goto('/app#team-invite=' + link.token);
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await page.getByLabel('Your name').fill(viewer.name);
+  await page.getByLabel('Email address').fill(viewer.email);
+  await page.locator('#access input[name=password]').fill(viewer.password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  const accept = page.getByRole('button', { name: 'Accept invitation' });
+  await expect(accept).toBeVisible();
+  expect(page.url()).not.toContain(link.token);
+  expect((await page.request.post('/api/switch', { data: { workspace_id } })).status()).toBe(404);
+  await accept.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Team', exact: true })).toHaveCount(0);
   await page.goto('/app#partners');
   await page.getByRole('button', { name: 'Details' }).click();
   await expect(page.getByRole('dialog')).not.toContainText('Private notes');

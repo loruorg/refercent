@@ -1,10 +1,10 @@
 import { api, apiBase } from '../lib/api';
-import type { Role, View } from './model';
+import type { View } from './model';
+export { team } from './team';
 import { grid } from './grid';
 import {
   blank,
   button,
-  choose,
   copyText,
   edit,
   el,
@@ -34,12 +34,6 @@ interface Key {
   prefix: string;
   name: string;
   created_at: string;
-}
-interface Member {
-  user_id: string;
-  name: string;
-  email: string;
-  role: Role;
 }
 interface Activity {
   id: string;
@@ -217,68 +211,6 @@ export async function integrations(view: View) {
           blank('No API keys yet.'),
         ),
       ),
-  );
-}
-
-export async function team(view: View) {
-  const rows = await api<Member[]>('/api/team');
-  const add = () => {
-    edit(
-      'Add team member',
-      [
-        field(
-          'Account email',
-          'email',
-          { type: 'email' },
-          'This person must already have a Refercent account.',
-        ),
-        choose('Role', 'role', [
-          ['viewer', 'Viewer'],
-          ['finance', 'Finance'],
-          ['admin', 'Admin'],
-        ]),
-        hint(
-          'Viewers can read reports. Finance can also review commissions and record payouts. Admins can manage programs and integrations.',
-        ),
-      ],
-      'Add member',
-      async (data) => {
-        await api('/api/team', 'POST', { email: entry(data, 'email'), role: data.get('role') });
-        await view.refresh();
-      },
-    );
-  };
-  return el(
-    'div',
-    'screen',
-    heading('Team', button('Add member', add, 'primary')),
-    grid(
-      'Members',
-      rows,
-      [
-        { title: 'Name', value: (item) => item.name },
-        { title: 'Email', value: (item) => item.email },
-        { title: 'Role', value: (item) => item.role },
-        {
-          title: '',
-          render: (item) =>
-            item.role !== 'owner'
-              ? button('Remove', () => {
-                  edit(
-                    'Remove member',
-                    [hint(item.name + ' will lose access to this workspace.')],
-                    'Remove member',
-                    async () => {
-                      await api('/api/team/' + item.user_id, 'DELETE');
-                      await view.refresh();
-                    },
-                  );
-                })
-              : '',
-        },
-      ],
-      blank('No members found.'),
-    ),
   );
 }
 

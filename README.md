@@ -45,6 +45,12 @@ Use a test workspace. The example records a sale without charging a customer.
 
 Open Sales and select `sample-1`. The API uses the smallest currency unit. In USD, `5000` means $50.00. The pending commission is `1000`, or $10.00. Send the same request again to check that the API returns `duplicate` and the commission stays at $10.00.
 
+## Invite partners and teammates
+
+Open Partners to import a CSV file or add one partner. Copy an invitation link and send it to the person whose email you entered. Public programs also accept applications through the directory.
+
+In Team, choose the role before you share the invitation. Each link works once. You can cancel an invitation before the recipient accepts it.
+
 ## Connect a checkout
 
 Give Refercent a public HTTPS address for webhooks. In Integrations, copy the tracking script to your landing and checkout pages. Send `window.Refercent.clickId` to your server with the order. Keep API keys and signing secrets on the server.
@@ -60,6 +66,10 @@ Register the webhook URL and events shown in Connect Stripe. Save the signing se
 Register the webhook URL shown in Connect Turmite and save the signing secret. Before you create an invoice, send the order to `POST /api/orders/turmite` with your Refercent API key. Include `order_id`, `amount`, `currency` and `click_id`. Use the same order ID on the invoice. Refercent credits the partner when Turmite reports `finished`.
 
 ## Operate the service
+
+Use the [CLI or MCP server](tools/README.md) to read reports and check individual orders. Both work with your own API server.
+
+In Account, select Create recovery code. Store it in your password manager. To recover an account, select Use recovery code on the sign-in page. A reset ends all sessions and revokes your API keys. Create new keys for any integrations. Changing your password cancels your old recovery code.
 
 Set `SITE_URL` to your public HTTPS origin before you build for production. Route requests to port 8080. Back up PostgreSQL and keep `ENCRYPTION_KEY` in a separate secret store. You need the original key to read the saved webhook secrets after a restore.
 

@@ -5,7 +5,7 @@ use crate::{Actor, AppState, Error, audit, auth, billing};
 use axum::{
     Json, Router,
     extract::{Path, State},
-    routing::{delete, get, patch},
+    routing::{delete, get, patch, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -18,6 +18,9 @@ pub fn routes() -> Router<AppState> {
         .route("/api/partners", get(partners::list).post(partners::create))
         .route("/api/partners/{id}", patch(partners::update))
         .route("/api/team", get(team::list).post(team::add))
+        .route("/api/team/claim", post(team::claim))
+        .route("/api/team/invitations", get(team::pending))
+        .route("/api/team/invitations/{id}", delete(team::cancel))
         .route("/api/team/{id}", delete(team::remove))
         .route("/api/keys", get(team::keys).post(team::issue))
         .route("/api/keys/{id}", delete(team::revoke))

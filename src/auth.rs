@@ -1,3 +1,4 @@
+mod recovery;
 use crate::{AppState, Error, token};
 use argon2::{
     Argon2, PasswordHasher, PasswordVerifier,
@@ -97,6 +98,8 @@ pub fn routes() -> Router<AppState> {
         .route("/api/me", get(me))
         .route("/api/switch", post(switch))
         .route("/api/password", post(change_password))
+        .route("/api/recovery", post(recovery::issue))
+        .route("/api/recovery/reset", post(recovery::redeem))
 }
 #[derive(Deserialize)]
 struct Credentials {
@@ -181,7 +184,7 @@ async fn signup(
         .bind(user)
         .bind(email)
         .bind(name)
-        .bind(hash)
+        .bind(&hash)
         .execute(&mut *tx)
         .await?;
     sqlx::query("INSERT INTO workspaces(id,name) VALUES($1,$2)")
@@ -195,20 +198,34 @@ async fn signup(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    sign_in(&state, user, workspace).await
+    sign_in(&state, user, workspace, &hash).await
 }
 async fn login(
     State(state): State<AppState>,
     Json(c): Json<Credentials>,
 ) -> Result<Response, Error> {
-    let account=sqlx::query_as::<_,(Uuid,String,Uuid)>("SELECT u.id,u.password_hash,m.workspace_id FROM users u JOIN members m ON m.user_id=u.id WHERE u.email=$1 ORDER BY (m.role='owner') DESC,m.workspace_id LIMIT 1")
+    let account=sqlx::query_as::<_,(Uuid,String,Uuid,bool)>("SELECT u.id,u.password_hash,m.workspace_id,(u.failures>=10 AND coalesce(u.first_failure>now()-interval '15 minutes',false)) FROM users u JOIN members m ON m.user_id=u.id WHERE u.email=$1 ORDER BY (m.role='owner') DESC,m.workspace_id LIMIT 1")
         .bind(email(&c.email)?).fetch_optional(&state.db).await?;
-    let Some((user, hash, workspace)) = account else {
+    let Some((user, hash, workspace, blocked)) = account else {
         let _ = password(&state, c.password, None).await;
         return Err(bad_login());
     };
-    password(&state, c.password, Some(hash)).await?;
-    sign_in(&state, user, workspace).await
+    if blocked {
+        return Err(Error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many failed sign-ins. Wait 15 minutes or use a recovery code.".into(),
+        ));
+    }
+    if let Err(error) = password(&state, c.password, Some(hash.clone())).await {
+        if error.0 == StatusCode::UNAUTHORIZED {
+            sqlx::query("UPDATE users SET
+              failures=CASE WHEN first_failure>now()-interval '15 minutes' THEN failures+1 ELSE 1 END,
+              first_failure=CASE WHEN first_failure>now()-interval '15 minutes' THEN first_failure ELSE now() END
+              WHERE id=$1 AND password_hash=$2").bind(user).bind(hash).execute(&state.db).await?;
+        }
+        return Err(error);
+    }
+    sign_in(&state, user, workspace, &hash).await
 }
 fn cookie(state: &AppState, token: &str, max_age: u32) -> String {
     let secure = if state.api_url.starts_with("https:") {
@@ -218,17 +235,27 @@ fn cookie(state: &AppState, token: &str, max_age: u32) -> String {
     };
     format!("rc_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}")
 }
-async fn sign_in(state: &AppState, user: Uuid, workspace: Uuid) -> Result<Response, Error> {
+async fn sign_in(
+    state: &AppState,
+    user: Uuid,
+    workspace: Uuid,
+    verified_hash: &str,
+) -> Result<Response, Error> {
     let key = token();
     sqlx::query("DELETE FROM sessions WHERE expires_at<=now()")
         .execute(&state.db)
         .await?;
+    let mut tx = state.db.begin().await?;
+    // A concurrent password reset must also invalidate a sign-in that already checked the old password.
+    sqlx::query("UPDATE users SET failures=0,first_failure=NULL WHERE id=$1 AND password_hash=$2 RETURNING id")
+        .bind(user).bind(verified_hash).fetch_optional(&mut *tx).await?.ok_or_else(bad_login)?;
     sqlx::query("INSERT INTO sessions(token_hash,user_id,workspace_id) VALUES($1,$2,$3)")
         .bind(digest(&key))
         .bind(user)
         .bind(workspace)
-        .execute(&state.db)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     Ok((
         [(header::SET_COOKIE, cookie(state, &key, 2592000))],
         profile(&state.db, user, workspace).await?,
@@ -288,7 +315,7 @@ async fn change_password(
     password(&state, body.current, Some(old.clone())).await?;
     let hash = password(&state, body.password, None).await?;
     let mut tx = state.db.begin().await?;
-    sqlx::query("UPDATE users SET password_hash=$1 WHERE id=$2 AND password_hash=$3 RETURNING id")
+    sqlx::query("UPDATE users SET password_hash=$1,recovery_hash=NULL,failures=0,first_failure=NULL WHERE id=$2 AND password_hash=$3 RETURNING id")
         .bind(hash)
         .bind(actor.user_id)
         .bind(old)

@@ -1,3 +1,5 @@
+import { createRecoveryCode, recover } from './recovery';
+import { captureTeamInvitation, offerTeamInvitation } from './team';
 import { api, ApiError } from '../lib/api';
 import type { Billing, Identity, Program, View } from './model';
 import {
@@ -60,6 +62,7 @@ function showAuth() {
   const password = required<HTMLInputElement>('#access input[name="password"]');
   password.minLength = signup ? 12 : 1;
   password.autocomplete = signup ? 'new-password' : 'current-password';
+  required('#recover').hidden = signup;
   const toggle = required<HTMLAnchorElement>('#auth-switch');
   const params = new URLSearchParams(query);
   if (signup) params.delete('mode');
@@ -67,6 +70,8 @@ function showAuth() {
   toggle.href = '/app' + (params.size ? '?' + params : '') + location.hash;
   toggle.textContent = signup ? 'Sign in instead' : 'Create an account';
 }
+
+required('#recover').addEventListener('click', recover);
 
 access.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -109,6 +114,7 @@ async function enter(user: Identity) {
   required('#account').textContent = user.name;
   required('#account').setAttribute('aria-label', 'Account for ' + user.name);
   await render();
+  offerTeamInvitation(user.email);
 }
 
 const paths = {
@@ -187,6 +193,7 @@ required('#account').addEventListener('click', () => {
     user.workspaces.length > 1 &&
       el('div', 'stack', el('label', 'field', 'Workspace', workspaces), change),
     link('Open partner portal', '/partners'),
+    createRecoveryCode(),
     button('Change password', () => {
       edit(
         'Change password',
@@ -314,10 +321,12 @@ window.addEventListener('hashchange', () => {
     return;
   }
   document.querySelectorAll('dialog').forEach((dialog) => dialog.close());
+  if (captureTeamInvitation() && current) offerTeamInvitation(current.email);
   window.scrollTo(0, 0);
   void render().then(() => main.focus({ preventScroll: true }));
 });
 
+captureTeamInvitation();
 showAuth();
 void api<Identity>('/api/me')
   .then(enter)

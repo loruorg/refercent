@@ -212,6 +212,31 @@ async fn login_logout_origin_checks_and_key_revocation(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn team_links_expire_and_can_be_revoked_before_signup(db: PgPool) {
+    let browser = Client::new(db.clone());
+    let owner = browser.signup("owner").await;
+    let request = json!({"email":"invitee@example.org","role":"admin"});
+    let revoked = owner.post("/api/team", request.clone()).await;
+    let path = format!("/api/team/invitations/{}", id(&revoked));
+    owner
+        .request("DELETE", &path, Value::Null, StatusCode::OK)
+        .await;
+    let expired = owner.post("/api/team", request).await;
+    sqlx::query("UPDATE team_invitations SET expires_at=now() WHERE id=$1::text::uuid")
+        .bind(id(&expired))
+        .execute(&db)
+        .await
+        .unwrap();
+    let invitee = browser.signup("invitee").await;
+    for token in [revoked, expired] {
+        invitee
+            .request("POST", "/api/team/claim", token, StatusCode::FORBIDDEN)
+            .await;
+    }
+    assert_eq!(owner.get("/api/team/invitations").await, json!([]));
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn roles_follow_membership_and_cannot_cross_workspaces(db: PgPool) {
     let browser = Client::new(db);
     let owner = browser.signup("owner").await;
@@ -247,12 +272,36 @@ async fn roles_follow_membership_and_cannot_cross_workspaces(db: PgPool) {
             StatusCode::NOT_FOUND,
         )
         .await;
-    let membership = owner
-        .post(
-            "/api/team",
-            json!({"email":"colleague@example.org","role":"viewer"}),
+    let input = json!({"email":"colleague@example.org","role":"viewer"});
+    let old = owner.post("/api/team", input.clone()).await;
+    let invitation = owner.post("/api/team", input).await;
+    let pending = owner.get("/api/team/invitations").await;
+    assert_eq!(pending[0]["id"], invitation["id"]);
+    assert!(pending[0].get("digest").is_none() && pending[0].get("token").is_none());
+    colleague
+        .request(
+            "POST",
+            "/api/switch",
+            workspace.clone(),
+            StatusCode::NOT_FOUND,
         )
         .await;
+    colleague
+        .request("POST", "/api/team/claim", old, StatusCode::FORBIDDEN)
+        .await;
+    owner
+        .request(
+            "POST",
+            "/api/team/claim",
+            invitation.clone(),
+            StatusCode::FORBIDDEN,
+        )
+        .await;
+    let membership = colleague.post("/api/team/claim", invitation.clone()).await;
+    colleague
+        .request("POST", "/api/team/claim", invitation, StatusCode::FORBIDDEN)
+        .await;
+    assert_eq!(owner.get("/api/team/invitations").await, json!([]));
     assert_eq!(
         colleague.post("/api/switch", workspace).await["role"],
         "viewer"

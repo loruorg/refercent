@@ -2,6 +2,7 @@ import { api, apiBase } from '../lib/api';
 import type { Partner, Program, View } from './model';
 import { programName } from './model';
 import { grid } from './grid';
+import { importPartners } from './import';
 import {
   blank,
   button,
@@ -507,6 +508,9 @@ export async function partners(view: View) {
     'screen',
     heading(
       'Partners',
+      view.manage &&
+        !!view.programs.length &&
+        button('Import CSV', () => importPartners(view, programChoice(view))),
       view.manage &&
         !!view.programs.length &&
         button('Add partner', () => partnerForm(view), 'primary'),
