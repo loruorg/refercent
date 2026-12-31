@@ -3,11 +3,12 @@ import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { plans } from '../web/src/facts/plans.ts';
 
-const usage = `node scripts/stripe.mjs --account acct_ID --mode test --site https://example.org [--api https://api.example.org] [--apply -- COMMAND ARG...]
+const usage = `node scripts/stripe.mjs --account acct_ID --mode test --site https://example.org [--api https://api.example.org] [--catalog-only] [--apply -- COMMAND ARG...]
 
 Use Node 24 or later. Set STRIPE_API_KEY in the environment. The setup key must
 read the account and manage products, prices and webhook endpoints.
 Use --mode live for a live account. Omit --apply to check without changes.
+Use --catalog-only to skip webhook setup.
 For a new webhook, specify a secret manager command after --. It must read
 STRIPE_WEBHOOK_SECRET from standard input. The command receives no API key.
 Use the returned plans array for BILLING_PLANS. Keep test and live settings separate.`;
@@ -135,6 +136,7 @@ export async function provision(args, key, store = saveSecret) {
       site: { type: 'string' },
       api: { type: 'string' },
       apply: { type: 'boolean' },
+      'catalog-only': { type: 'boolean' },
     },
   });
   const live = values.mode === 'live';
@@ -159,15 +161,17 @@ export async function provision(args, key, store = saveSecret) {
     account.id === values.account,
     'The key belongs to a different Stripe account. Check --account.',
   );
+  const withWebhook = !values['catalog-only'];
   const [catalog, endpoints] = await Promise.all([
     list(request, 'products?limit=100&expand[]=data.default_price'),
-    list(request, 'webhook_endpoints?limit=100'),
+    withWebhook ? list(request, 'webhook_endpoints?limit=100') : [],
   ]);
   const matches = endpoints.filter((endpoint) => endpoint.url === url);
   check(matches.length <= 1, 'Remove duplicate Stripe webhook endpoints for this URL.');
   let endpoint = matches[0];
   if (endpoint) verifyEndpoint(endpoint, url, live);
-  else check(!values.apply || command.length, 'Specify a secret manager command after --.');
+  else if (withWebhook)
+    check(!values.apply || command.length, 'Specify a secret manager command after --.');
 
   // Check every existing plan before creating a missing product.
   const items = plans.map((plan) => {
@@ -198,7 +202,7 @@ export async function provision(args, key, store = saveSecret) {
       });
       verifyProduct(item.product, plan, descriptor, live);
     }
-    if (!endpoint) {
+    if (withWebhook && !endpoint) {
       endpoint = await request('webhook_endpoints', [
         ['url', url],
         ...events.map((event) => ['enabled_events[]', event]),

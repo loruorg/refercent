@@ -126,3 +126,12 @@ test('Stripe error bodies never reach the terminal', async (t) => {
     return !error.message.includes(key);
   });
 });
+
+test('A sandbox catalog can be created without sending events to the live service', async (t) => {
+  const { hooks, writes } = stripe(t);
+  const result = await provision([...args, '--apply', '--catalog-only'], key);
+  assert.ok(result.plans.every((plan) => plan.stripe_price));
+  assert.equal(result.webhook, null);
+  assert.equal(hooks.length, 0);
+  assert.equal(writes.size, plans.length);
+});

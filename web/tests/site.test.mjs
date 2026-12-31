@@ -190,3 +190,14 @@ test('Markdown copies include working links, plan facts and code examples', () =
     );
   }
 });
+
+test('The site policy can run every executable script without inline permission', () => {
+  for (const [path, $] of pages) {
+    assert.equal(
+      $('script:not([src]):not([type="application/ld+json"]):not([type="application/json"])')
+        .length,
+      0,
+      path,
+    );
+  }
+});

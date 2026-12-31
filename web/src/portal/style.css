@@ -2,7 +2,6 @@
   width: min(62rem, calc(100% - 3rem));
   margin: 0 auto;
   padding: 2rem 0 6rem;
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .rc-portal :where(h1, h2, p, dl, dd) {
