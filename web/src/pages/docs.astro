@@ -109,8 +109,8 @@ const structured = {
       </p>
       <p>
         Add this field to the form that starts checkout. It reads{' '}
-        <code>window.Refercent.clickId</code>
-        and listens for <code>refercent:ready</code> if the script finishes later.
+        <code>window.Refercent.clickId</code> and listens for <code>refercent:ready</code> if the
+        script finishes later.
       </p>
       <pre><code>{capture}</code></pre>
       <p>
@@ -165,8 +165,8 @@ const structured = {
       </p>
       <pre><code>{register}</code></pre>
       <p>
-        After Refercent accepts the order, send these fields to <code>POST /v1/invoice</code>
-        on your Turmite server. Turmite expects the price in dollars for this order.
+        After Refercent accepts the order, send these fields to <code>POST /v1/invoice</code> on
+        your Turmite server. Turmite expects the price in dollars for this order.
       </p>
       <pre><code>{invoice}</code></pre>
       <p>
@@ -224,6 +224,8 @@ const structured = {
 <style>
   pre {
     line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   :not(pre) > code {
