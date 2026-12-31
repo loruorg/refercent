@@ -540,6 +540,11 @@ body:has(.merchant dialog[open]) {
 .merchant #content .screen > header {
   min-height: var(--control);
 }
+@media (min-width: 42.01rem) {
+  .merchant #content .screen > header > .actions {
+    justify-content: flex-end;
+  }
+}
 .merchant [aria-busy='true'] {
   cursor: progress;
 }
@@ -658,6 +663,7 @@ body:has(.merchant dialog[open]) {
 }
 .merchant .state {
   display: inline-block;
+  white-space: nowrap;
 }
 .merchant
   .state:is(

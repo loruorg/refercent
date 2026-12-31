@@ -143,7 +143,9 @@ export function grid<T>(
           'tr',
           '',
           ...columns.map((column) => {
-            const value = column.render?.(row) ?? String(column.value?.(row) ?? '');
+            const raw = column.value?.(row) ?? '';
+            const plain = typeof raw === 'number' ? raw.toLocaleString('en-US') : String(raw);
+            const value = column.render?.(row) ?? plain;
             const cell = el('td', column.numeric ? 'numeric' : '', value);
             cell.dataset.label = column.title;
             return cell;
