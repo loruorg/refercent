@@ -1,7 +1,17 @@
 import manifest from '../../package.json' with { type: 'json' };
 
 export const source = 'https://github.com/loruorg/refercent';
-export const checked = '2026-12-31';
+export const checked = '2027-01-01';
+
+interface Offer {
+  name: string;
+  plan: string;
+  price: string;
+  limit: string;
+  fit: string;
+  url: string;
+  evidence?: { label: string; url: string };
+}
 
 const offers = {
   refercent: {
@@ -44,7 +54,19 @@ const offers = {
     fit: 'Find potential partners through a marketplace and a search tool.',
     url: 'https://affonso.io/pricing',
   },
-};
+  dub: {
+    name: 'Dub',
+    plan: 'Partners Business',
+    price: '$90',
+    limit: '$2,500 in payouts',
+    fit: 'Combine short links with a partner program that sends payouts for you.',
+    url: 'https://dub.co/pricing',
+    evidence: {
+      label: 'Dub pull request 4783',
+      url: 'https://github.com/dubinc/dub/pull/4783',
+    },
+  },
+} satisfies Record<string, Offer>;
 
 export type Service = keyof typeof offers;
 export type Vendor = Exclude<Service, 'refercent'>;
@@ -66,7 +88,7 @@ export const vendors = (Object.keys(offers) as Service[]).filter(
   (key): key is Vendor => key !== 'refercent',
 );
 
-export const services = offers;
+export const services: Record<Service, Offer> = offers;
 export const version = manifest.version;
 
 function pricing(key: Service): string {
@@ -306,6 +328,55 @@ export const comparisons: Record<Vendor, Guide> = {
       ],
     ],
   ),
+  dub: comparison(
+    'dub',
+    'Dub Partners sends payouts for a 5% fee. Refercent leaves the payment to you, and its whole source code is public.',
+    [
+      [
+        'Source code',
+        'The full application, under the GNU AGPL v3',
+        'Dub Links is public. The partner program is not.',
+      ],
+      [
+        'Payouts',
+        'Send funds separately, then record the payment',
+        'Automatic payouts for a 5% fee on the amount sent',
+      ],
+      [
+        'Sales tracking',
+        'Stripe and Turmite webhooks, plus a sales API',
+        'Short links with conversion tracking',
+      ],
+    ],
+    'Can you still self-host Dub Partners?',
+    [
+      'Dub removed the partner program from its public repository in pull request 4783, merged on October 26, 2026. The repository now holds Dub Links, and the self-hosting guide covers that product.',
+      'Refercent has one edition. The hosted service runs the code in the public repository with billing turned on. Your own copy has the same partner portal and commission rules, without a program limit.',
+      'Dub is a better fit if you want it to pay partners for you. For $2,000 in monthly commissions, Business costs $90 plus a $100 payout fee. With Refercent, you send the $2,000 and pay the charges of your payment service.',
+    ],
+    [
+      [
+        'Is Dub open source?',
+        'Dub Links is. Its core uses the AGPL and some parts need a commercial license. The partner program is no longer in the public repository.',
+      ],
+      [
+        'What does the Dub payout fee apply to?',
+        'It applies to the money you pay partners. Dub lists 5% on Business and Advanced, and 3% on Enterprise.',
+      ],
+      [
+        'What happens at the Dub payout limit?',
+        'You cannot send more payouts until the next billing period. Business covers $2,500 a month and Advanced covers $15,000.',
+      ],
+      [
+        'Can I keep my Dub short links?',
+        "Yes. Point the short link at the partner's Refercent link. Open it once and check that the landing page receives a click ID.",
+      ],
+      [
+        'Does Refercent charge a payout fee?',
+        'No. Refercent records the payment and its reference. Your bank or payment service sets its own charges.',
+      ],
+    ],
+  ),
 };
 
 export const otherOptions: Record<Vendor, Guide> = {
@@ -461,6 +532,44 @@ export const otherOptions: Record<Vendor, Guide> = {
       ],
     ],
   ),
+  dub: alternatives(
+    'dub',
+    'Rewardful and FirstPromoter add no fee to payouts. Tolt charges 2%. Refercent is the one you can read, change and run on your own server.',
+    [
+      ['refercent', 'Public source code, with no limit on sales or payouts'],
+      ['rewardful', 'Bulk PayPal and Wise payments with no platform fee'],
+      ['firstpromoter', 'Mass payouts for up to 1,000 affiliates'],
+      ['tolt', 'Automatic payouts for a 2% fee'],
+    ],
+    'Add the payout fee to the subscription',
+    [
+      'Take a program that pays $5,000 in commissions a month. Dub needs Advanced at that volume, so you pay $300 plus a $250 fee. On Tolt, the fee is $100 on top of the plan that fits your sales.',
+      'Rewardful and FirstPromoter prepare the bulk payment, and PayPal or Wise moves the money. You pay the charges of that service.',
+      'Stay with Dub if you use its short links for the rest of your marketing. One account then holds your campaign links and your partner links.',
+    ],
+    [
+      [
+        'Which option has no limit on partner sales?',
+        'Refercent sets none, on your server or on a hosted plan. The others move you to a higher plan as sales or payouts grow.',
+      ],
+      [
+        'How do I bring my partners over?',
+        'Export the partner list and rename the columns to name, email, code and coupon. Refercent imports up to 500 rows from one CSV file.',
+      ],
+      [
+        'What about customers who already renew?',
+        'Export the partner for each customer. Pay renewals from the old ledger until a test renewal credits the right partner in the new one.',
+      ],
+      [
+        'Who handles tax forms?',
+        'Tolt lists W-9 and W-8 forms and 1099 filing on each plan, and Dub lists tax compliance. With Refercent, you collect the forms yourself.',
+      ],
+      [
+        'Can I test Refercent without an account?',
+        'Yes. Start it with Docker Compose on your computer and record a test sale. The guide is in the repository README.',
+      ],
+    ],
+  ),
 };
 
 export const buyerGuide: Guide = {
@@ -481,6 +590,10 @@ export const buyerGuide: Guide = {
     'Test one more case that matters to your business. A subscription company can check the next invoice. A publisher can use two links to compare a podcast with an email campaign.',
   ],
   questions: [
+    [
+      'Which of these is open source?',
+      'Refercent. You can run the whole application under the GNU AGPL v3. Dub publishes its links product and took the partner program out of the public repository in October 2026.',
+    ],
     [
       'Which tool fits a team that runs its own servers?',
       'Refercent lets the team host the application and database together. Include upgrades and recovery tests in the operating budget.',

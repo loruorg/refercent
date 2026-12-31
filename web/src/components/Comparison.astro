@@ -90,7 +90,9 @@ const schema = {
       </table>
       <p class="method">
         {kind === 'comparison'
-          ? 'We compare self-hosted Refercent with the entry plan. The limit applies to sales that partners bring in.'
+          ? vendor === 'dub'
+            ? 'We compare self-hosted Refercent with the first plan that includes partners. The Dub limit applies to the commissions you pay out.'
+            : 'We compare self-hosted Refercent with the entry plan. The limit applies to sales that partners bring in.'
           : 'We compare entry plans before taxes and transfer fees. Dollar amounts are in USD.'}
       </p>
       <p class="sources">
@@ -99,6 +101,10 @@ const schema = {
             {key === 'refercent' ? `Refercent ${version} source` : `${services[key].name} pricing`}
           </a>
         ))}
+        {page.sources.map((key) => {
+          const { evidence } = services[key];
+          return evidence && <a href={evidence.url}>{evidence.label}</a>;
+        })}
       </p>
       {root.hostname === 'refercent.com' &&
         (vendor ? (
@@ -163,7 +169,7 @@ const schema = {
             ) : (
               <a href={`/vs/${vendor}`}>{comparisons[vendor].title}</a>
             )}
-            <a href="/best-affiliate-software">Compare all five services</a>
+            <a href="/best-affiliate-software">Compare all services</a>
           </>
         )}
         <a href="/docs">Set up Refercent</a>
@@ -178,76 +184,68 @@ const schema = {
 </Layout>
 
 <style>
-  .lead {
-    font-size: clamp(1.1rem, 2vw, 1.35rem);
-    line-height: 1.5;
-  }
   .prose table {
-    width: 100%;
     table-layout: fixed;
     border-spacing: 0;
     border-collapse: separate;
-    font-size: 0.95rem;
-    line-height: 1.5;
-    text-align: left;
-    margin-block: 2rem 0.75rem;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    margin-block: 1.75rem 0.65rem;
   }
   .prose th,
   .prose td {
     white-space: normal;
-    vertical-align: top;
-    text-align: left;
-    padding: 0.85rem;
+    padding: 0.7rem 0.8rem;
     overflow-wrap: anywhere;
   }
   th:first-child {
     width: 29%;
   }
-  thead th {
-    background: var(--soft);
+  tbody th {
+    font-weight: 550;
   }
-  thead th:first-child {
+  :is(thead, tbody tr:nth-child(even)) :is(th, td):first-child {
     border-radius: var(--radius) 0 0 var(--radius);
   }
-  thead th:last-child {
+  :is(thead, tbody tr:nth-child(even)) :is(th, td):last-child {
     border-radius: 0 var(--radius) var(--radius) 0;
   }
   .method,
   .sources {
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: 0.84rem;
   }
   .sources,
   nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.2rem;
+    gap: 0.4rem 1.1rem;
   }
   nav {
-    margin-top: 2.5rem;
+    margin-top: 2.25rem;
+    font-weight: 600;
   }
   dt {
-    margin-top: 1.25rem;
+    margin-top: 1rem;
     font-weight: 650;
   }
   dd {
-    margin: 0.25rem 0 0;
+    margin: 0.2rem 0 0;
   }
   section h3 {
-    font-size: 1.1rem;
-    margin-block: 1.5rem 0.35rem;
+    margin-block: 1.25rem 0.25rem;
   }
   section p {
     margin-top: 0;
   }
   @media (max-width: 36rem) {
     .prose table {
-      font-size: 0.875rem;
+      font-size: 0.84rem;
       line-height: 1.4;
     }
     .prose th,
     .prose td {
-      padding: 0.65rem 0.22rem;
+      padding: 0.6rem 0.25rem;
     }
     th:first-child {
       width: 31%;

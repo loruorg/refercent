@@ -69,7 +69,7 @@ for (const vendor of vendors) {
     await checkGuide(page, `/vs/${vendor}`, comparisons[vendor]);
     await page.locator(`main a[href="/alternatives/${vendor}"]`).click();
     await checkGuide(page, `/alternatives/${vendor}`, otherOptions[vendor]);
-    await page.getByRole('link', { name: 'Compare all five services' }).click();
+    await page.getByRole('link', { name: 'Compare all services' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(buyerGuide.title);
   });
 }
