@@ -485,6 +485,24 @@ async fn invitation_tracking_commission_and_partner_statement(db: PgPool) {
     let statement = editor.get(&path).await;
     assert_eq!(statement[0]["id"], sale["id"]);
     assert_eq!(statement[0]["amount"], 1000);
+    crate::billing::HOSTED
+        .scope((), async {
+            assert_eq!(editor.get("/api/portal").await[0]["active"], false);
+            let history = editor.get(&portal).await;
+            assert_eq!(history["partner"]["active"], false);
+            assert_eq!(history["balance"]["paid"], 1000);
+            assert_eq!(history["creatives"], json!([]));
+            assert_eq!(editor.get(&path).await, statement);
+            editor
+                .request(
+                    "PUT",
+                    &format!("{portal}/payout"),
+                    json!({"payout_method":"wise","payout_address":"new@example.org"}),
+                    StatusCode::NO_CONTENT,
+                )
+                .await;
+        })
+        .await;
     owner
         .request("GET", &path, Value::Null, StatusCode::NOT_FOUND)
         .await;
@@ -506,5 +524,109 @@ async fn invitation_tracking_commission_and_partner_statement(db: PgPool) {
         .await;
     browser
         .request("GET", "/r/editor", Value::Null, StatusCode::NOT_FOUND)
+        .await;
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn only_paid_workspaces_can_publish_and_track_on_the_hosted_service(db: PgPool) {
+    let browser = Client::new(db.clone());
+    let owner = browser.signup("merchant").await;
+    let program = owner.create_program().await;
+    owner.create_partner(&program).await;
+    let paid = browser.signup("second").await;
+    paid.post(
+        "/api/programs",
+        json!({
+            "name":"Store","slug":"store","website":MERCHANT,"currency":"USD",
+            "commission_bps":1000,"public":true,"tiers":[{"sales":5,"commission_bps":1500}]
+        }),
+    )
+    .await;
+    for (slug, age) in [("market", 31), ("store", 1)] {
+        sqlx::query(
+            "WITH o AS (
+                INSERT INTO billing_orders(id,workspace_id,provider,plan,amount,days,max_programs,checkout_expires)
+                SELECT $1,workspace_id,'turmite','standard',500,30,1,now() FROM programs WHERE slug=$2
+                RETURNING id)
+             INSERT INTO billing_receipts(id,order_id,provider,invoice_id,plan,max_programs,amount,starts_at,ends_at)
+             SELECT $3,id,'turmite',$2,'standard',1,500,
+                    now()-make_interval(days=>$4),now()+make_interval(days=>30-$4) FROM o",
+        )
+        .bind(uuid::Uuid::now_v7())
+        .bind(slug)
+        .bind(uuid::Uuid::now_v7())
+        .bind(age)
+        .execute(&db)
+        .await
+        .unwrap();
+    }
+    crate::billing::HOSTED
+        .scope((), async {
+            let directory = browser.get("/api/directory").await;
+            assert_eq!(directory.as_array().unwrap().len(), 1);
+            assert_eq!(directory[0]["slug"], "store");
+            assert!(directory[0].get("workspace_id").is_none());
+            let listing = browser.get("/api/directory/store").await;
+            assert_eq!(listing["tiers"][0]["sales"], 5);
+            assert!(listing.get("workspace_id").is_none());
+            for path in ["/api/directory/market", "/programs/market"] {
+                browser
+                    .send(Request::get(path), Value::Null, StatusCode::NOT_FOUND)
+                    .await;
+            }
+            let xml = browser
+                .send(
+                    Request::get("/programs/sitemap.xml"),
+                    Value::Null,
+                    StatusCode::OK,
+                )
+                .await;
+            let xml = to_bytes(xml.into_body(), 8192).await.unwrap();
+            let text = std::str::from_utf8(&xml).unwrap();
+            assert!(text.contains("/programs/store"));
+            assert!(!text.contains("/programs/market"));
+            let apply = "/api/directory/market/apply";
+            let form = json!({"accept_terms":true,"terms":"No self-referrals."});
+            browser
+                .request("POST", apply, form.clone(), StatusCode::UNAUTHORIZED)
+                .await;
+            paid.request("POST", apply, form, StatusCode::NOT_FOUND)
+                .await;
+            browser
+                .request(
+                    "POST",
+                    "/api/track",
+                    json!({"code":"editor"}),
+                    StatusCode::NOT_FOUND,
+                )
+                .await;
+            let response = browser
+                .send(
+                    Request::get("/r/editor?path=%2Fp%3Fx%3D1%26ref%3Dother%26rc_click%3D123"),
+                    Value::Null,
+                    StatusCode::TEMPORARY_REDIRECT,
+                )
+                .await;
+            assert_eq!(
+                response.headers()[header::LOCATION],
+                format!("{MERCHANT}/p?x=1")
+            );
+            assert!(!response.headers().contains_key(header::SET_COOKIE));
+            assert_eq!(
+                sqlx::query_scalar::<_, i64>("SELECT count(*) FROM clicks")
+                    .fetch_one(&db)
+                    .await
+                    .unwrap(),
+                0
+            );
+            owner
+                .request(
+                    "PATCH",
+                    &format!("/api/programs/{}", id(&program)),
+                    json!({"active":false}),
+                    StatusCode::OK,
+                )
+                .await;
+        })
         .await;
 }

@@ -28,7 +28,11 @@ npm run build
 npm test
 ```
 
-For an end-to-end check, follow [Test a sale locally](README.md#test-a-sale-locally). If you change the logo geometry, run `node scripts/brand/build.mjs` from the repository root to rebuild the SVG files.
+From the repository root, run `./scripts/browser-test.sh` with Chromium installed by Playwright and port 8080 available. The script starts the test API and stops it after the browser tests.
+
+For a running installation, run `node scripts/smoke.mjs SITE_ORIGIN API_ORIGIN`. Omit both arguments for the local Compose setup. The check reads the database status and verifies the browser sign-in policy without creating an account.
+
+If you change the logo geometry, run `node scripts/brand/build.mjs` from the repository root to rebuild the SVG files.
 
 ## Submit a change
 

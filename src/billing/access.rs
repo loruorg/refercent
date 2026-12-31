@@ -6,6 +6,8 @@ use uuid::Uuid;
 
 #[derive(sqlx::FromRow)]
 struct Receipt {
+    workspace_id: Uuid,
+    active_programs: i64,
     provider: String,
     plan: String,
     max_programs: i32,
@@ -90,12 +92,10 @@ fn active(receipts: &[Receipt], now: DateTime<Utc>) -> Option<Access> {
     Some(receipt.access(now.checked_add_signed(Duration::try_seconds(left)?)?))
 }
 
-pub(super) async fn current(
-    conn: &mut PgConnection,
-    workspace: Uuid,
-) -> Result<Option<Access>, Error> {
-    let receipts = sqlx::query_as::<_, Receipt>(
-        "SELECT r.provider, r.plan, r.max_programs, r.amount, r.starts_at, r.ends_at,
+async fn receipts(conn: &mut PgConnection, workspaces: &[Uuid]) -> Result<Vec<Receipt>, Error> {
+    Ok(sqlx::query_as::<_, Receipt>(
+        "SELECT o.workspace_id, COALESCE(p.total,0) AS active_programs,
+                r.provider, r.plan, r.max_programs, r.amount, r.starts_at, r.ends_at,
                 COALESCE((SELECT SUM(f.amount)::bigint FROM billing_refunds f
                           WHERE f.provider = r.provider AND (
                               f.payment_id = r.payment_id OR (
@@ -106,12 +106,56 @@ pub(super) async fn current(
                               )
                           )), 0) AS refunded
          FROM billing_receipts r JOIN billing_orders o ON o.id = r.order_id
-         WHERE o.workspace_id = $1 ORDER BY r.starts_at, r.id",
+         LEFT JOIN (SELECT workspace_id, COUNT(*) AS total FROM programs
+                    WHERE active AND workspace_id=ANY($1) GROUP BY workspace_id) p
+           ON p.workspace_id=o.workspace_id
+         WHERE o.workspace_id = ANY($1) ORDER BY o.workspace_id, r.starts_at, r.id",
     )
-    .bind(workspace)
+    .bind(workspaces)
     .fetch_all(conn)
-    .await?;
-    Ok(active(&receipts, Utc::now()))
+    .await?)
+}
+
+pub(super) async fn current(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+) -> Result<Option<Access>, Error> {
+    Ok(active(&receipts(conn, &[workspace]).await?, Utc::now()))
+}
+
+#[cfg(test)]
+tokio::task_local! { pub(crate) static HOSTED: (); }
+
+fn hosted() -> Result<bool, Error> {
+    #[cfg(test)]
+    if HOSTED.try_with(|_| ()).is_ok() {
+        return Ok(true);
+    }
+    Ok(Config::read()?.is_some())
+}
+
+pub(crate) async fn available(
+    conn: &mut PgConnection,
+    workspaces: &[Uuid],
+) -> Result<Vec<Uuid>, Error> {
+    if workspaces.is_empty() || !hosted()? {
+        return Ok(workspaces.to_vec());
+    }
+    let rows = receipts(conn, workspaces).await?;
+    let now = Utc::now();
+    // A late payment or a refund can change the plan after checkout.
+    Ok(rows
+        .chunk_by(|a, b| a.workspace_id == b.workspace_id)
+        .filter_map(|group| {
+            let access = active(group, now)?;
+            (group[0].active_programs <= i64::from(access.max_programs))
+                .then_some(group[0].workspace_id)
+        })
+        .collect())
+}
+
+pub(crate) async fn can_track(conn: &mut PgConnection, workspace: Uuid) -> Result<bool, Error> {
+    Ok(!available(conn, &[workspace]).await?.is_empty())
 }
 
 pub(super) async fn lock(conn: &mut PgConnection, workspace: Uuid) -> Result<(), Error> {
@@ -127,7 +171,7 @@ fn inactive() -> Error {
 }
 
 pub(crate) async fn require_access(db: &PgPool, workspace: Uuid) -> Result<(), Error> {
-    if Config::read()?.is_some()
+    if hosted()?
         && current(&mut *db.acquire().await?, workspace)
             .await?
             .is_none()
@@ -141,17 +185,24 @@ pub(crate) async fn authorize_program(
     tx: &mut Transaction<'_, Postgres>,
     workspace: Uuid,
 ) -> Result<(), Error> {
-    if Config::read()?.is_none() {
+    if !hosted()? {
         return Ok(());
     }
     lock(tx, workspace).await?;
     let access = current(tx, workspace).await?.ok_or_else(inactive)?;
-    let count = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM programs WHERE workspace_id = $1 AND active",
+    let (count, pending) = sqlx::query_as::<_, (i64, Option<i32>)>(
+        "SELECT COUNT(*), (SELECT MIN(max_programs) FROM billing_orders
+                            WHERE workspace_id=$1 AND checkout_expires>now())
+         FROM programs WHERE workspace_id = $1 AND active",
     )
     .bind(workspace)
     .fetch_one(&mut **tx)
     .await?;
+    if pending.is_some_and(|limit| count >= i64::from(limit) && limit < access.max_programs) {
+        return Err(Error::forbidden(
+            "Pause a program or wait for the pending checkout to expire.",
+        ));
+    }
     if count >= i64::from(access.max_programs) {
         return Err(Error::forbidden(
             "Pause a program before you activate another one.",
@@ -170,6 +221,8 @@ mod tests {
 
     fn prepaid(day: i64, amount: i64) -> Receipt {
         Receipt {
+            workspace_id: Uuid::nil(),
+            active_programs: 0,
             provider: "turmite".into(),
             plan: amount.to_string(),
             max_programs: 1,
@@ -178,6 +231,49 @@ mod tests {
             starts_at: date(day),
             ends_at: date(day + 30),
         }
+    }
+
+    #[sqlx::test(migrations = "./migrations")]
+    async fn a_smaller_pending_order_limits_only_new_activations(db: PgPool) -> Result<(), Error> {
+        let workspace = Uuid::now_v7();
+        let pending = Uuid::now_v7();
+        sqlx::query(
+            "WITH w AS (INSERT INTO workspaces(id,name) VALUES ($1,'Store')),
+             p AS (INSERT INTO programs(id,workspace_id,name,slug,website,currency,commission_bps)
+                   VALUES ($2,$1,'Shop','shop','https://example.org','USD',1000)),
+             o AS (INSERT INTO billing_orders(id,workspace_id,provider,plan,amount,days,max_programs,checkout_expires)
+                   VALUES ($3,$1,'turmite','large',200,30,2,now()),
+                          ($4,$1,'turmite','small',100,30,1,now()+interval '1 hour'))
+             INSERT INTO billing_receipts(id,order_id,provider,invoice_id,plan,max_programs,amount,starts_at,ends_at)
+             VALUES ($5,$3,'turmite','one','large',2,200,now()-interval '1 day',now()+interval '29 days')",
+        )
+        .bind(workspace)
+        .bind(Uuid::now_v7())
+        .bind(Uuid::now_v7())
+        .bind(pending)
+        .bind(Uuid::now_v7())
+        .execute(&db)
+        .await?;
+        HOSTED.scope((), async {
+            let mut tx = db.begin().await?;
+            assert!(can_track(&mut tx, workspace).await?);
+            assert_eq!(authorize_program(&mut tx, workspace).await.unwrap_err().0,
+                       axum::http::StatusCode::FORBIDDEN);
+            sqlx::query("UPDATE billing_orders SET checkout_expires=now() WHERE id=$1")
+                .bind(pending).execute(&mut *tx).await?;
+            authorize_program(&mut tx, workspace).await?;
+            sqlx::query("INSERT INTO programs(id,workspace_id,name,slug,website,currency,commission_bps)
+                         VALUES ($1,$2,'Plus','plus','https://example.org','USD',1000)")
+                .bind(Uuid::now_v7()).bind(workspace).execute(&mut *tx).await?;
+            sqlx::query("INSERT INTO billing_receipts(id,order_id,provider,invoice_id,plan,max_programs,amount,starts_at,ends_at)
+                         VALUES ($1,$2,'turmite','two','small',1,100,now(),now()+interval '30 days')")
+                .bind(Uuid::now_v7()).bind(pending).execute(&mut *tx).await?;
+            assert!(!can_track(&mut tx, workspace).await?);
+            sqlx::query("UPDATE programs SET active=false WHERE workspace_id=$1 AND slug='plus'")
+                .bind(workspace).execute(&mut *tx).await?;
+            assert!(can_track(&mut tx, workspace).await?);
+            Ok(())
+        }).await
     }
 
     #[test]

@@ -48,6 +48,8 @@ fn award(
         commission,
         if commission == 0 {
             "zero_commission"
+        } else if rules.tier_sales.is_some() {
+            "tier"
         } else {
             "percentage"
         },
@@ -243,10 +245,10 @@ pub(super) async fn manual_sale(
     Json(mut input): Json<Sale>,
 ) -> Result<Json<Value>, Error> {
     actor.require(FINANCE)?;
-    crate::billing::require_access(&state.db, actor.workspace_id).await?;
     input.provider = "manual".to_owned();
     let mut tx = state.db.begin().await?;
     lock(&mut tx, actor.workspace_id).await?;
+    crate::billing::require_tracking(&mut tx, actor.workspace_id).await?;
     let result = sale(&mut tx, actor.workspace_id, input, Some(&actor)).await?;
     if result["status"] == "unattributed" {
         return Err(Error::bad(
@@ -363,6 +365,8 @@ mod tests {
             partner_id: Uuid::now_v7(),
             currency: "USD".to_string(),
             commission_bps: 2000,
+            qualifying_sales: None,
+            tier_sales: None,
             flat_amount: 0,
             min_order: 500,
             hold_days: 0,

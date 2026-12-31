@@ -180,6 +180,28 @@ async fn one_prepaid_grant_per_invoice_and_only_its_refund(db: PgPool) -> Result
         .fetch_one(&db)
         .await?;
     assert_eq!(count, 0);
+    let mut finished: Value = serde_json::from_slice(&bytes).unwrap();
+    finished["payment_id"] = json!(99);
+    let (mismatch, body) = sign(
+        json!({"event":"payment.expired","data":finished}),
+        &secret,
+        false,
+    );
+    assert!(
+        receive_crypto(&db, &secret, &mismatch, &body)
+            .await
+            .is_err()
+    );
+    // One coin was refunded before delivery of its original confirmation.
+    for status in ["refunded", "finished"] {
+        let (headers, bytes) = payment(status, 99);
+        receive_crypto(&db, &secret, &headers, &bytes).await?;
+    }
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM billing_receipts WHERE order_id=$1")
+        .bind(id)
+        .fetch_one(&db)
+        .await?;
+    assert_eq!(count, 0);
     let (a, b) = tokio::join!(
         receive_crypto(&db, &secret, &headers, &bytes),
         receive_crypto(&db, &secret, &headers, &bytes)
@@ -209,5 +231,31 @@ async fn one_prepaid_grant_per_invoice_and_only_its_refund(db: PgPool) -> Result
     receive_crypto(&db, &secret, &refund, &body).await?;
     receive_crypto(&db, &secret, &headers, &bytes).await?;
     assert!(access::current(&mut conn, workspace).await?.is_none());
+    Ok(())
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn stripe_requires_the_signed_mode_and_matching_session(db: PgPool) -> Result<(), Error> {
+    let (workspace, id) = order(&db, "stripe", "cs_expected").await;
+    let keys = Credentials {
+        api_key: crate::token(),
+        secret: crate::token(),
+    };
+    let mut event = json!({
+        "type":"checkout.session.completed","livemode":true,
+        "data":{"object":{"id":"cs_expected","client_reference_id":id,
+            "customer":"cus_test","subscription":"sub_test"}}
+    });
+    let (headers, raw) = sign(event.clone(), &keys.secret, true);
+    assert!(receive_card(&db, &keys, &headers, &raw).await.is_err());
+    event["livemode"] = json!(false);
+    let (_, unsigned) = sign(event.clone(), &keys.secret, true);
+    assert!(receive_card(&db, &keys, &headers, &unsigned).await.is_err());
+    event["data"]["object"]["id"] = json!("cs_wrong");
+    let (headers, raw) = sign(event, &keys.secret, true);
+    assert!(receive_card(&db, &keys, &headers, &raw).await.is_err());
+    let mut conn = db.acquire().await?;
+    assert!(!open_subscription(&mut conn, workspace).await?);
+    assert!(card_account(&mut conn, workspace).await?.is_none());
     Ok(())
 }

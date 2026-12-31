@@ -176,6 +176,43 @@ fn stripe(kind: &str, object: Value) -> Value {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn expired_hosting_stops_new_sales_but_keeps_refunds(db: PgPool) {
+    let shop = Merchant::new(db, "stripe").await;
+    let paid = |reference: &str| {
+        stripe(
+            "payment_intent.succeeded",
+            json!({"id":reference,"amount_received":1000,"currency":"usd",
+            "metadata":{"refercent_direct":"true","refercent_code":"alex"}}),
+        )
+    };
+    shop.send(paid("pi_before")).await;
+    assert_eq!(shop.commission("pi_before").await, (200, 0, None));
+    let after = paid("pi_after");
+    crate::billing::HOSTED
+        .scope((), async {
+            shop.send(after.clone()).await;
+            shop.send(stripe(
+                "charge.refunded",
+                json!({
+                    "id":"ch_before","payment_intent":"pi_before","amount_refunded":250
+                }),
+            ))
+            .await;
+        })
+        .await;
+    // A provider retry after renewal must not create a commission for the gap.
+    shop.send(after).await;
+    assert_eq!(shop.commission("pi_before").await, (150, 250, None));
+    let count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM ledger_commissions WHERE workspace_id=$1")
+            .bind(shop.workspace)
+            .fetch_one(&shop.db)
+            .await
+            .unwrap();
+    assert_eq!(count, 1);
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn stripe_reconciles_late_invoices_refunds_and_disputes(db: PgPool) {
     let shop = Merchant::new(db, "stripe").await;
     let refund = stripe(

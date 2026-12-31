@@ -20,9 +20,13 @@ export function days(n: number) {
   return n.toLocaleString('en-US') + (n === 1 ? ' day' : ' days');
 }
 
+function percent(bps: number) {
+  return (bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%';
+}
+
 export function rate(program: Terms) {
   if (program.flat_amount > 0) return amount(program.flat_amount, program.currency);
-  return (program.commission_bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%';
+  return percent(program.commission_bps);
 }
 
 export function duration(program: Terms) {
@@ -46,6 +50,12 @@ export function terms(program: Terms) {
       'dl',
       'rc-facts',
       fact('Commission', rate(program)),
+      ...(program.tiers ?? []).map(({ sales, commission_bps }) =>
+        fact(
+          `After ${sales} qualifying ${sales === 1 ? 'sale' : 'sales'}`,
+          percent(commission_bps),
+        ),
+      ),
       fact('Eligible payments', duration(program)),
       fact('Referral window', days(program.cookie_days)),
       fact('Credit goes to', program.attribution === 'first' ? 'First click' : 'Last click'),

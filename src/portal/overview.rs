@@ -5,16 +5,35 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{Document, Documents};
-use crate::{Actor, AppState, Error};
+use crate::{Actor, AppState, Error, billing};
+
+async fn available_program_owners(
+    db: &sqlx::PgPool,
+    user: Uuid,
+    partner: Option<Uuid>,
+) -> Result<Vec<Uuid>, Error> {
+    let mut conn = db.acquire().await?;
+    let ids = sqlx::query_scalar(
+        "SELECT DISTINCT workspace_id FROM partners WHERE user_id=$1 AND ($2::uuid IS NULL OR id=$2)",
+    )
+    .bind(user)
+    .bind(partner)
+    .fetch_all(&mut *conn)
+    .await?;
+    billing::available(&mut conn, &ids).await
+}
 
 pub(super) async fn list(State(state): State<AppState>, actor: Actor) -> Result<Documents, Error> {
     actor.session_only()?;
+    let workspaces = available_program_owners(&state.db, actor.user_id, None).await?;
     let partners = sqlx::query_scalar(
-        "SELECT jsonb_build_object('id',p.id,'status',p.status,'name',g.name,'active',g.active)
+        "SELECT jsonb_build_object('id',p.id,'status',p.status,'name',g.name,
+                                   'active',g.active AND p.workspace_id=ANY($2))
          FROM partners p JOIN programs g ON (g.workspace_id,g.id)=(p.workspace_id,p.program_id)
          WHERE p.user_id=$1 ORDER BY p.created_at DESC,p.id DESC",
     )
     .bind(actor.user_id)
+    .bind(workspaces)
     .fetch_all(&state.db)
     .await?;
     Ok(Json(partners))
@@ -35,12 +54,14 @@ pub(super) async fn details(
     Query(pages): Query<Pages>,
 ) -> Result<Document, Error> {
     actor.session_only()?;
+    let workspaces = available_program_owners(&state.db, actor.user_id, Some(id)).await?;
     let data = sqlx::query_scalar(include_str!("summary.sql"))
         .bind(actor.user_id)
         .bind(id)
         .bind(i64::from(pages.channels) * 20)
         .bind(i64::from(pages.commissions) * 20)
         .bind(i64::from(pages.payouts) * 20)
+        .bind(workspaces)
         .fetch_optional(&state.db)
         .await?
         .ok_or_else(|| Error::not_found("Choose one of your programs."))?;

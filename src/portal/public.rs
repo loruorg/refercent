@@ -44,6 +44,11 @@ fn money(amount: i64, unit: i64, currency: &str) -> String {
     format!("{}.{:0digits$} {currency}", amount / unit, amount % unit)
 }
 
+fn percent(bps: i32) -> String {
+    let rate = format!("{}.{:02}", bps / 100, bps % 100);
+    format!("{}%", rate.trim_end_matches('0').trim_end_matches('.'))
+}
+
 fn render(program: &Listing, site: &str) -> Result<String, Error> {
     let invalid = || Error::internal("Invalid public program.");
     let website = Url::parse(&program.website).map_err(|_| invalid())?;
@@ -66,10 +71,20 @@ fn render(program: &Listing, site: &str) -> Result<String, Error> {
     let rate = if program.flat_amount > 0 {
         cash(program.flat_amount)
     } else {
-        let bps = program.commission_bps;
-        let percent = format!("{}.{:02}", bps / 100, bps % 100);
-        format!("{}%", percent.trim_end_matches('0').trim_end_matches('.'))
+        percent(program.commission_bps)
     };
+    let tiers = program
+        .tiers
+        .iter()
+        .map(|tier| {
+            let noun = if tier.sales == 1 { "sale" } else { "sales" };
+            format!(
+                "<div><dt>After {} qualifying {noun}</dt><dd>{}</dd></div>",
+                tier.sales,
+                percent(tier.commission_bps)
+            )
+        })
+        .collect::<String>();
     let referral = days(program.cookie_days);
     let duration = match program.recurrence_months {
         None => "All payments".to_owned(),
@@ -113,6 +128,7 @@ fn render(program: &Listing, site: &str) -> Result<String, Error> {
         terms = escape(&program.terms),
         slug = escape(&program.slug),
         rate = escape(&rate),
+        tiers = tiers,
         referral = referral,
         credit = credit,
         duration = duration,
@@ -133,12 +149,14 @@ mod tests {
 
     fn listing() -> Listing {
         Listing {
+            workspace_id: uuid::Uuid::nil(),
             name: "Ink & paper </script><script>bad()</script>".into(),
             slug: "ink".into(),
             website: "https://example.test".into(),
             description: "<img src=x>".into(),
             currency: "USD".into(),
             commission_bps: 1225,
+            tiers: Vec::new(),
             flat_amount: 0,
             recurrence_months: Some(0),
             cookie_days: 1,
@@ -164,6 +182,18 @@ mod tests {
         assert!(html.contains("https://site.test/programs/ink"));
         assert!(html.contains("/programs?program=ink"));
         assert!(html.contains("1 day</dd>"));
+    }
+
+    #[test]
+    fn tier_thresholds_show_the_rate_on_later_sales() {
+        let mut p = listing();
+        p.tiers = serde_json::from_value(json!([
+            {"sales":1,"commission_bps":1500},{"sales":20,"commission_bps":2075}
+        ]))
+        .unwrap();
+        let html = render(&p, "https://site.test").unwrap();
+        assert!(html.contains("After 1 qualifying sale</dt><dd>15%"));
+        assert!(html.contains("After 20 qualifying sales</dt><dd>20.75%"));
     }
 
     #[test]

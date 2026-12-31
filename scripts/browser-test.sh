@@ -11,6 +11,7 @@ for _ in {1..45}; do
         exit 1
     fi
     if curl -fs http://localhost:8080/health >/dev/null; then
+        node scripts/smoke.mjs
         cd web || exit 1
         npm run e2e
         exit 0

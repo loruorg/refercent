@@ -30,7 +30,7 @@ pub(super) async fn register(
     Json(mut order): Json<Order>,
 ) -> Result<Json<Value>, Error> {
     actor.require(&["owner", "admin"])?;
-    billing::require_access(&state.db, actor.workspace_id).await?;
+    billing::require_tracking(&mut *state.db.acquire().await?, actor.workspace_id).await?;
     order.currency.make_ascii_uppercase();
     let valid = |text: &str, max: usize| {
         !text.trim().is_empty() && text.len() <= max && !text.chars().any(char::is_control)

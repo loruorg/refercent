@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { plans } from '../facts/plans';
 ---
 
 <Layout
@@ -82,14 +83,37 @@ import Layout from '../layouts/Layout.astro';
           Open a sale to see which link or coupon earned the commission. Review refunds and export
           the balance before you send money.
         </p>
+        <a href="/docs#payouts">Read the payout guide</a>
+      </div>
+    </section>
+    <section class="hosting">
+      <div>
+        <h2>Where will you run Refercent?</h2>
+        <p>
+          Self-host with Docker or pay for hosting by the number of active programs. Refercent takes
+          no share of your sales.
+        </p>
         <a href="/pricing">Compare hosting options</a>
       </div>
+      <dl>
+        {plans.map(({ programs, price }) => (
+          <div>
+            <dt>
+              {programs} active {programs === 1 ? 'program' : 'programs'}
+            </dt>
+            <dd>
+              <strong>${price}</strong> / month
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   </main>
 </Layout>
 <style>
   .hero,
   .example,
+  .hosting,
   .use {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -111,6 +135,7 @@ import Layout from '../layouts/Layout.astro';
   }
   .hero p,
   .copy p,
+  .hosting p,
   .use p {
     font-size: clamp(1.05rem, 1.4vw, 1.23rem);
     margin: 1.5rem 0 1.9rem;
@@ -118,13 +143,15 @@ import Layout from '../layouts/Layout.astro';
     max-width: 42ch;
     line-height: 1.55;
   }
-  .example {
+  .example,
+  .hosting {
     padding: clamp(1.5rem, 5vw, 4.5rem);
     gap: 10%;
     border-radius: 1.7rem;
     background: var(--surface);
   }
   .copy a,
+  .hosting a,
   .use a {
     font-weight: 600;
   }
@@ -160,9 +187,36 @@ import Layout from '../layouts/Layout.astro';
     margin-block: clamp(4rem, 8vw, 7rem);
     padding-inline: clamp(0.5rem, 5vw, 4.5rem);
   }
+  .hosting {
+    margin-bottom: clamp(3rem, 6vw, 6rem);
+  }
+  .hosting dl,
+  .hosting dd {
+    margin: 0;
+  }
+  .hosting dl div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 1rem 0;
+  }
+  .hosting dl div + div {
+    border-top: 1px solid var(--line);
+  }
+  .hosting dd {
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .hosting strong {
+    font: 700 1.55rem var(--display);
+    color: var(--text);
+  }
   @media (max-width: 760px) {
     .hero,
     .example,
+    .hosting,
     .use {
       grid-template-columns: 1fr;
       gap: 2.25rem;

@@ -1,4 +1,4 @@
-use crate::{AppState, Error};
+use crate::{AppState, Error, billing};
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -25,10 +25,14 @@ pub(super) struct Link {
 }
 
 struct Visit {
+    website: String,
+    attribution: Option<Attribution>,
+}
+
+struct Attribution {
     id: Uuid,
     visitor: Uuid,
     days: i32,
-    website: String,
 }
 
 fn valid_sub_id(id: &str) -> bool {
@@ -62,6 +66,10 @@ fn is_bot(headers: &HeaderMap) -> bool {
         })
 }
 
+fn inactive() -> Error {
+    Error::not_found("This referral link is inactive. Ask the partner for a new link.")
+}
+
 async fn visit(db: &PgPool, headers: &HeaderMap, touch: &Touch) -> Result<Visit, Error> {
     let sub_id = touch.sub_id.as_deref().unwrap_or_default();
     if !valid_sub_id(sub_id) {
@@ -70,36 +78,46 @@ async fn visit(db: &PgPool, headers: &HeaderMap, touch: &Touch) -> Result<Visit,
         ));
     }
     super::check_id(&touch.code)?;
+    let mut tx = db.begin().await?;
+    let (partner, workspace, program, days, website): (Uuid, Uuid, Uuid, i32, String) =
+        sqlx::query_as(
+            "SELECT p.id,p.workspace_id,p.program_id,g.cookie_days,g.website
+             FROM partners p JOIN programs g ON (g.workspace_id,g.id)=(p.workspace_id,p.program_id)
+             WHERE p.code=$1 AND p.status='approved' AND g.active FOR SHARE",
+        )
+        .bind(touch.code.trim().to_ascii_lowercase())
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(inactive)?;
+    if !billing::can_track(&mut tx, workspace).await? {
+        tx.commit().await?;
+        return Ok(Visit {
+            website,
+            attribution: None,
+        });
+    }
     let visitor = touch
         .visitor_id
         .filter(|id| !id.is_nil())
         .unwrap_or_else(Uuid::now_v7);
-    let (id, days, website) = sqlx::query_as::<_, (Uuid, i32, String)>(
-        "WITH source AS (
-           SELECT p.id, p.workspace_id, p.program_id, g.cookie_days, g.website
-           FROM partners p JOIN programs g ON g.id=p.program_id
-           WHERE p.code=$1 AND p.status='approved' AND g.active
-         ), recorded AS (
-           INSERT INTO clicks(id,workspace_id,program_id,partner_id,visitor_id,sub_id,bot)
-           SELECT $2,workspace_id,program_id,id,$3,$4,$5 FROM source
-           ON CONFLICT (partner_id,visitor_id,sub_id,bot,minute)
-           DO UPDATE SET visitor_id=excluded.visitor_id RETURNING id
-         ) SELECT recorded.id,source.cookie_days,source.website FROM recorded,source",
+    let id = sqlx::query_scalar(
+        "INSERT INTO clicks(id,workspace_id,program_id,partner_id,visitor_id,sub_id,bot)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (partner_id,visitor_id,sub_id,bot,minute)
+         DO UPDATE SET visitor_id=excluded.visitor_id RETURNING id",
     )
-    .bind(touch.code.trim().to_ascii_lowercase())
     .bind(Uuid::now_v7())
+    .bind(workspace)
+    .bind(program)
+    .bind(partner)
     .bind(visitor)
     .bind(sub_id)
     .bind(is_bot(headers))
-    .fetch_optional(db)
-    .await?
-    .ok_or_else(|| {
-        Error::not_found("This referral link is inactive. Ask the partner for a new link.")
-    })?;
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
     Ok(Visit {
-        id,
-        visitor,
-        days,
+        attribution: Some(Attribution { id, visitor, days }),
         website,
     })
 }
@@ -109,7 +127,10 @@ pub(super) async fn track(
     headers: HeaderMap,
     Json(touch): Json<Touch>,
 ) -> Result<Json<Value>, Error> {
-    let visit = visit(&state.db, &headers, &touch).await?;
+    let visit = visit(&state.db, &headers, &touch)
+        .await?
+        .attribution
+        .ok_or_else(inactive)?;
     Ok(Json(json!({
         "click_id":visit.id,
         "visitor_id":visit.visitor,
@@ -175,22 +196,30 @@ pub(super) async fn redirect(
         })
         .map(|(name, value)| (name.into_owned(), value.into_owned()))
         .collect::<Vec<_>>();
-    pairs.extend([
-        ("ref".to_owned(), touch.code),
-        ("rc_click".to_owned(), visit.id.to_string()),
-        ("rc_visitor".to_owned(), visit.visitor.to_string()),
-        ("rc_days".to_owned(), visit.days.to_string()),
-    ]);
-    url.query_pairs_mut().clear().extend_pairs(pairs);
+    if let Some(click) = &visit.attribution {
+        pairs.extend([
+            ("ref".to_owned(), touch.code),
+            ("rc_click".to_owned(), click.id.to_string()),
+            ("rc_visitor".to_owned(), click.visitor.to_string()),
+            ("rc_days".to_owned(), click.days.to_string()),
+        ]);
+    }
+    url.set_query(None);
+    if !pairs.is_empty() {
+        url.query_pairs_mut().extend_pairs(pairs);
+    }
     let mut response = Redirect::temporary(url.as_str()).into_response();
     response.headers_mut().insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("private, no-store"),
     );
+    let Some(click) = visit.attribution else {
+        return Ok(response);
+    };
     let cookie = format!(
         "rc_visitor={}; Max-Age={}; Path=/r/; HttpOnly; SameSite=Lax; Secure",
-        visit.visitor,
-        visit.days * 86400
+        click.visitor,
+        click.days * 86400
     );
     response.headers_mut().insert(
         header::SET_COOKIE,

@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     Actor, AppState, Error,
-    connectors::{seal, unseal},
+    connectors::{minor_units, seal, unseal},
 };
 use axum::{Json, extract::State};
 use chrono::{DateTime, Duration, Utc};
@@ -29,6 +29,10 @@ struct Pending {
     id: Uuid,
     provider: String,
     plan: String,
+    amount: i64,
+    days: i32,
+    max_programs: i32,
+    stripe_price: Option<String>,
     sealed_url: Option<Vec<u8>>,
 }
 
@@ -65,6 +69,9 @@ async fn response(request: reqwest::RequestBuilder) -> Result<Value, Error> {
 
 fn redirect(value: &Value) -> Result<String, Error> {
     let url = url::Url::parse(value.as_str().ok_or_else(failed)?).map_err(|_| failed())?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(failed());
+    }
     match (url.scheme(), url.host_str()) {
         ("https", Some(_)) | ("http", Some("localhost" | "127.0.0.1" | "[::1]")) => Ok(url.into()),
         _ => Err(failed()),
@@ -91,27 +98,6 @@ async fn reserve(
             "Wait until the current plan ends before you switch payment methods.",
         ));
     }
-    let pending = sqlx::query_as::<_, Pending>(
-        "SELECT id,provider,plan,sealed_url FROM billing_orders
-         WHERE workspace_id=$1 AND checkout_expires > now() ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind(workspace)
-    .fetch_optional(&mut *tx)
-    .await?;
-    if let Some(order) = pending {
-        if order.provider != provider || order.plan != plan.id {
-            return Err(Error::conflict(
-                "Complete the open checkout or wait for it to expire.",
-            ));
-        }
-        let sealed = order
-            .sealed_url
-            .ok_or_else(|| Error::conflict("Checkout is starting. Try again in a moment."))?;
-        let url =
-            String::from_utf8(unseal(&state.key, order.id, &sealed)?).map_err(|_| failed())?;
-        tx.commit().await?;
-        return Ok(Reservation::Resume(url));
-    }
     let active = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM programs WHERE workspace_id=$1 AND active",
     )
@@ -123,12 +109,42 @@ async fn reserve(
             "Pause some programs or select a plan that covers all active programs.",
         ));
     }
-    let id = Uuid::now_v7();
     let stripe_price = if provider == "stripe" {
         plan.stripe_price.as_deref()
     } else {
         None
     };
+    let pending = sqlx::query_as::<_, Pending>(
+        "SELECT id,provider,plan,amount,days,max_programs,stripe_price,sealed_url FROM billing_orders
+         WHERE workspace_id=$1 AND checkout_expires > now() ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(workspace)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(order) = pending {
+        if order.provider != provider || order.plan != plan.id {
+            return Err(Error::conflict(
+                "Complete the open checkout or wait for it to expire.",
+            ));
+        }
+        if order.amount != plan.amount
+            || order.days != plan.days
+            || order.max_programs != plan.max_programs
+            || order.stripe_price.as_deref() != stripe_price
+        {
+            return Err(Error::conflict(
+                "The plan changed. Wait for the open checkout to expire before you try again.",
+            ));
+        }
+        let sealed = order
+            .sealed_url
+            .ok_or_else(|| Error::conflict("Checkout is starting. Try again in a moment."))?;
+        let url =
+            String::from_utf8(unseal(&state.key, order.id, &sealed)?).map_err(|_| failed())?;
+        tx.commit().await?;
+        return Ok(Reservation::Resume(url));
+    }
+    let id = Uuid::now_v7();
     let customer = card_account(&mut tx, workspace).await?;
     // Reserve the order before sending a request. A retry can resume one open checkout.
     sqlx::query(
@@ -182,11 +198,49 @@ async fn card(
             .bearer_auth(key),
     )
     .await?;
-    if !matches_price(plan, &actual) {
+    if actual["id"] != price || !matches_price(plan, &actual) {
         return Err(Error::conflict(
             "The card price has changed. Contact support before you pay.",
         ));
     }
+    let data = response(card_request(
+        &state.http,
+        &state.site_url,
+        key,
+        price,
+        id,
+        customer.as_deref(),
+    ))
+    .await?;
+    if data["client_reference_id"] != id.to_string()
+        || data["mode"] != "subscription"
+        || data["status"] != "open"
+        || data["currency"] != "usd"
+        || data["amount_total"].as_i64() != Some(plan.amount)
+        || customer
+            .as_ref()
+            .is_some_and(|value| data["customer"] != *value)
+    {
+        return Err(failed());
+    }
+    Ok(Link {
+        id: data["id"].as_str().ok_or_else(failed)?.into(),
+        url: redirect(&data["url"])?,
+        expires: data["expires_at"]
+            .as_i64()
+            .and_then(|s| DateTime::from_timestamp(s, 0))
+            .ok_or_else(failed)?,
+    })
+}
+
+fn card_request(
+    http: &reqwest::Client,
+    site_url: &str,
+    key: &str,
+    price: &str,
+    id: Uuid,
+    customer: Option<&str>,
+) -> reqwest::RequestBuilder {
     let mut fields = vec![
         ("mode", "subscription".into()),
         ("payment_method_types[0]", "card".into()),
@@ -199,34 +253,21 @@ async fn card(
         ),
         (
             "success_url",
-            format!("{}/app?checkout=done#billing", state.site_url),
+            format!("{site_url}/app?checkout=done#billing"),
         ),
-        ("cancel_url", format!("{}/app#billing", state.site_url)),
+        ("cancel_url", format!("{site_url}/app#billing")),
         (
             "expires_at",
             (Utc::now() + Duration::minutes(31)).timestamp().to_string(),
         ),
     ];
     if let Some(customer) = customer {
-        fields.push(("customer", customer));
+        fields.push(("customer", customer.into()));
     }
-    let data = response(
-        state
-            .http
-            .post(format!("{STRIPE}/checkout/sessions"))
-            .bearer_auth(key)
-            .header("Idempotency-Key", id.to_string())
-            .form(&fields),
-    )
-    .await?;
-    Ok(Link {
-        id: data["id"].as_str().ok_or_else(failed)?.into(),
-        url: redirect(&data["url"])?,
-        expires: data["expires_at"]
-            .as_i64()
-            .and_then(|s| DateTime::from_timestamp(s, 0))
-            .ok_or_else(failed)?,
-    })
+    http.post(format!("{STRIPE}/checkout/sessions"))
+        .bearer_auth(key)
+        .header("Idempotency-Key", id.to_string())
+        .form(&fields)
 }
 
 async fn prepaid(state: &AppState, server: &Turmite, plan: &Plan, id: Uuid) -> Result<Link, Error> {
@@ -246,6 +287,17 @@ async fn prepaid(state: &AppState, server: &Turmite, plan: &Plan, id: Uuid) -> R
             })),
     )
     .await?;
+    // Turmite returns the decimal amount as a normalized string on invoices.
+    let price = data["price_amount"]
+        .as_str()
+        .and_then(|value| serde_json::from_str(value).ok())
+        .and_then(|value| minor_units(&value, "usd"));
+    if data["order_id"] != id.to_string()
+        || data["price_currency"] != "usd"
+        || price != Some(plan.amount)
+    {
+        return Err(failed());
+    }
     Ok(Link {
         id: data["id"].as_str().ok_or_else(failed)?.into(),
         url: redirect(&data["invoice_url"])?,
@@ -296,6 +348,9 @@ async fn start(
         Checkout::Card(keys) => card(state, keys, plan, id, customer).await?,
         Checkout::Crypto(server) => prepaid(state, server, plan, id).await?,
     };
+    if link.expires <= Utc::now() || link.id.is_empty() {
+        return Err(failed());
+    }
     let sealed = seal(&state.key, id, link.url.as_bytes())?;
     sqlx::query(
         "UPDATE billing_orders SET checkout_id=$1,sealed_url=$2,checkout_expires=$3

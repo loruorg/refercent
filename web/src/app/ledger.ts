@@ -48,6 +48,8 @@ interface Order {
     candidates: { click_id: string; code: string; created_at: string; reason: string }[];
     rule: {
       commission_bps: number;
+      qualifying_sales?: number | null;
+      tier_sales?: number | null;
       flat_amount: number;
       hold_days: number;
       min_order: number;
@@ -253,6 +255,9 @@ async function inspect(view: View, order: Order) {
         'Rate',
         rate.flat_amount ? money(rate.flat_amount, sale.currency) : percent(rate.commission_bps),
       ),
+      rate.qualifying_sales != null &&
+        rowLabel('Prior qualifying sales', String(rate.qualifying_sales)),
+      rate.tier_sales != null && rowLabel('Tier threshold', String(rate.tier_sales)),
       rowLabel(
         'Eligible payments',
         rate.recurrence_months === null

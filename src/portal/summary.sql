@@ -1,9 +1,11 @@
 WITH partner AS (
     SELECT p.workspace_id,p.program_id,p.id,p.status,p.code,p.coupon,
            p.payout_method,p.payout_address,g.name,g.website,g.currency,g.terms,
-           g.active,g.hold_days,g.cookie_days,g.attribution,g.min_order,
+           g.active AND p.workspace_id=ANY($6) AS active,
+           g.hold_days,g.cookie_days,g.attribution,g.min_order,
            g.min_payout,g.recurrence_months,
            coalesce(p.commission_bps,g.commission_bps) AS commission_bps,
+           CASE WHEN p.commission_bps IS NULL AND g.flat_amount=0 THEN g.tiers ELSE '[]'::jsonb END AS tiers,
            CASE WHEN p.commission_bps IS NULL THEN g.flat_amount ELSE 0 END AS flat_amount
     FROM partners p JOIN programs g ON (g.workspace_id,g.id)=(p.workspace_id,p.program_id)
     WHERE p.user_id=$1 AND p.id=$2

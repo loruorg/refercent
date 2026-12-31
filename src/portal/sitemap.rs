@@ -22,10 +22,13 @@ pub(super) async fn serve(
 ) -> Result<Response, Error> {
     let site = super::public::escape(&state.site_url);
     let mut xml = String::from(XML);
-    let total =
-        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM programs WHERE active AND public")
-            .fetch_one(&state.db)
-            .await?;
+    let workspaces = super::directory::public_workspaces(&state.db).await?;
+    let total = sqlx::query_scalar::<_, i64>(
+        "SELECT count(*) FROM programs WHERE active AND public AND workspace_id=ANY($1)",
+    )
+    .bind(&workspaces)
+    .fetch_one(&state.db)
+    .await?;
     if options.page.is_none() && total > PAGE_SIZE {
         xml.push_str(&format!(r#"<sitemapindex xmlns="{NAMESPACE}">"#));
         for n in 1..=(total + PAGE_SIZE - 1) / PAGE_SIZE {
@@ -43,10 +46,11 @@ pub(super) async fn serve(
             ));
         }
         let slugs = sqlx::query_scalar::<_, String>(
-            "SELECT slug FROM programs WHERE active AND public ORDER BY slug LIMIT $1 OFFSET $2",
+            "SELECT slug FROM programs WHERE active AND public AND workspace_id=ANY($3) ORDER BY slug LIMIT $1 OFFSET $2",
         )
         .bind(PAGE_SIZE)
         .bind(offset)
+        .bind(&workspaces)
         .fetch_all(&state.db)
         .await?;
         xml.push_str(&format!(r#"<urlset xmlns="{NAMESPACE}">"#));

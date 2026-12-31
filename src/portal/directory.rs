@@ -4,7 +4,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use super::{Documents, Membership};
-use crate::{Actor, AppState, Error, short_code};
+use crate::{Actor, AppState, Error, billing, short_code};
 
 #[derive(Deserialize)]
 pub(super) struct Search {
@@ -14,6 +14,15 @@ pub(super) struct Search {
     page: u32,
 }
 
+pub(super) async fn public_workspaces(db: &sqlx::PgPool) -> Result<Vec<Uuid>, Error> {
+    let mut conn = db.acquire().await?;
+    let ids =
+        sqlx::query_scalar("SELECT DISTINCT workspace_id FROM programs WHERE public AND active")
+            .fetch_all(&mut *conn)
+            .await?;
+    billing::available(&mut conn, &ids).await
+}
+
 pub(super) async fn browse(
     State(state): State<AppState>,
     Query(query): Query<Search>,
@@ -21,19 +30,21 @@ pub(super) async fn browse(
     if query.q.chars().count() > 96 {
         return Err(Error::bad("Use a shorter search term."));
     }
+    let workspaces = public_workspaces(&state.db).await?;
     let programs = sqlx::query_scalar(
         "SELECT to_jsonb(p) FROM (
              SELECT name, slug, website, description, currency, commission_bps, flat_amount,
                     recurrence_months, cookie_days, hold_days, min_order, min_payout,
-                    attribution, auto_approve
+                    attribution, auto_approve, tiers
              FROM programs
-             WHERE public AND active
+             WHERE public AND active AND workspace_id=ANY($3)
                AND strpos(lower(name || ' ' || description || ' ' || website),lower($1))>0
              ORDER BY lower(name), slug LIMIT 25 OFFSET $2
          ) p",
     )
     .bind(query.q.trim())
     .bind(i64::from(query.page) * 24)
+    .bind(workspaces)
     .fetch_all(&state.db)
     .await?;
     Ok(Json(programs))
@@ -43,14 +54,24 @@ fn closed() -> Error {
     Error::not_found("This program is closed. Choose another program.")
 }
 
+#[derive(Deserialize, serde::Serialize)]
+pub(super) struct Tier {
+    pub sales: i32,
+    pub commission_bps: i32,
+}
+
 #[derive(sqlx::FromRow, serde::Serialize)]
 pub(super) struct Listing {
+    #[serde(skip)]
+    pub workspace_id: Uuid,
     pub name: String,
     pub slug: String,
     pub website: String,
     pub description: String,
     pub currency: String,
     pub commission_bps: i32,
+    #[sqlx(json)]
+    pub tiers: Vec<Tier>,
     pub flat_amount: i64,
     pub recurrence_months: Option<i32>,
     pub cookie_days: i32,
@@ -63,15 +84,22 @@ pub(super) struct Listing {
 }
 
 pub(super) async fn get_public(db: &sqlx::PgPool, slug: String) -> Result<Option<Listing>, Error> {
-    Ok(sqlx::query_as(
-        "SELECT name, slug, website, description, currency, commission_bps, flat_amount,
+    let mut conn = db.acquire().await?;
+    let listing = sqlx::query_as::<_, Listing>(
+        "SELECT workspace_id, name, slug, website, description, currency, commission_bps, tiers, flat_amount,
                 recurrence_months, cookie_days, hold_days, min_order, min_payout,
                 attribution, auto_approve, terms
          FROM programs WHERE slug=$1 AND active AND public",
     )
     .bind(slug)
-    .fetch_optional(db)
-    .await?)
+    .fetch_optional(&mut *conn)
+    .await?;
+    if let Some(program) = &listing
+        && !billing::can_track(&mut conn, program.workspace_id).await?
+    {
+        return Ok(None);
+    }
+    Ok(listing)
 }
 
 pub(super) async fn program(
@@ -105,32 +133,18 @@ pub(super) async fn apply(
             "Use 2,000 characters or fewer for your application.",
         ));
     }
-    let workspace = sqlx::query_scalar::<_, Uuid>(
-        "SELECT workspace_id FROM programs WHERE slug=$1 AND public AND active",
-    )
-    .bind(&slug)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or_else(closed)?;
-    crate::billing::require_access(&state.db, workspace)
-        .await
-        .map_err(|error| {
-            if error.0 == axum::http::StatusCode::FORBIDDEN {
-                closed()
-            } else {
-                error
-            }
-        })?;
     let mut tx = state.db.begin().await?;
-    let (program, terms, auto_approve): (Uuid, String, bool) = sqlx::query_as(
-        "SELECT id,terms,auto_approve FROM programs
-         WHERE slug=$1 AND workspace_id=$2 AND public AND active FOR SHARE",
+    let (program, workspace, terms, auto_approve): (Uuid, Uuid, String, bool) = sqlx::query_as(
+        "SELECT id,workspace_id,terms,auto_approve FROM programs
+         WHERE slug=$1 AND public AND active FOR SHARE",
     )
     .bind(slug)
-    .bind(workspace)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(closed)?;
+    if !billing::can_track(&mut tx, workspace).await? {
+        return Err(closed());
+    }
     if terms != form.terms {
         return Err(Error::conflict(
             "The terms changed. Reload the page and read the new terms.",

@@ -9,6 +9,11 @@ export interface Identity {
   workspaces: { id: string; name: string; role: Role }[];
 }
 
+export interface Tier {
+  sales: number;
+  commission_bps: number;
+}
+
 export interface Program {
   id: string;
   name: string;
@@ -18,6 +23,7 @@ export interface Program {
   terms: string;
   currency: string;
   commission_bps: number;
+  tiers: Tier[];
   flat_amount: number;
   cookie_days: number;
   hold_days: number;

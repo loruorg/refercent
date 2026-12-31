@@ -74,6 +74,10 @@ pub enum Dispute {
 pub async fn record(tx: &mut PgConnection, workspace: Uuid, event: Event) -> Result<Value, Error> {
     lock(tx, workspace).await?;
     match event {
+        // Keep reversals for earlier sales even when hosting has expired.
+        Event::Sale(_) if !crate::billing::can_track(tx, workspace).await? => {
+            Ok(serde_json::json!({"status":"inactive"}))
+        }
         Event::Sale(sale) => commissions::sale(tx, workspace, sale, None).await,
         Event::Refund(refund) => commissions::refund(tx, workspace, refund, None).await,
     }

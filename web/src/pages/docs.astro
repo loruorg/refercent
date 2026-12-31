@@ -216,6 +216,38 @@ const structured = {
         If the sale is missing, check the last event in Integrations. Confirm that the partner is
         approved, the program is active and its currency matches the order.
       </p>
+      <h2 id="tiers">Raise the rate after a sales target</h2>
+      <p>
+        Open Programs and select Add commission tier. For example, start at 10% and set the next
+        rate to 15% after five sales. The sixth sale earns 15%. The first five keep their original
+        rates.
+      </p>
+      <p>
+        Each partner has a separate count. Only sales that earned a commission count. Rejected
+        sales, full refunds and open disputes do not count. A custom partner rate overrides the
+        tiers. Open a sale to check the rate and the number of prior qualifying sales.
+      </p>
+      <h2 id="payouts">Pay a partner</h2>
+      <ol>
+        <li>
+          Review each order in <a href="/app#commissions">Commissions</a>. Approve the commission
+          after the hold period. Check refunds and disputes before you pay.
+        </li>
+        <li>
+          Open <a href="/app#payouts">Payouts</a>. Check the balance and payment address for each
+          partner. Download the CSV for your payment service. PayPal exports use one currency per
+          file.
+        </li>
+        <li>
+          Send the money through your payment service. After it confirms the transfer, select Record
+          payout and enter the payment reference. This step updates the partner's statement. It does
+          not send money.
+        </li>
+      </ol>
+      <p>
+        A refund after payment reduces the next balance. For example, if a partner earned 20% and
+        you refund $30, Refercent deducts $6 from the next payout.
+      </p>
     </article>
   </main>
   <script type="application/ld+json" is:inline set:html={JSON.stringify(structured)} />

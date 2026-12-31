@@ -45,6 +45,16 @@ test('the site includes every public page and comparison', () => {
   }
 });
 
+test('the home and pricing pages show every monthly rate without JavaScript', () => {
+  for (const path of ['/', '/pricing']) {
+    const content = pages.get(path)('main').text().replace(/\s+/g, ' ');
+    for (const { price, programs } of plans) {
+      assert.ok(content.includes('$' + price), path);
+      assert.ok(content.includes(programs + ' active program'), path);
+    }
+  }
+});
+
 test('public metadata and structured data describe the canonical page', () => {
   const titles = new Set();
   const descriptions = new Set();

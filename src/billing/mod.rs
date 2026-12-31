@@ -3,7 +3,9 @@ mod checkout;
 mod config;
 mod webhooks;
 
-pub(crate) use access::{authorize_program, require_access};
+#[cfg(test)]
+pub(crate) use access::HOSTED;
+pub(crate) use access::{authorize_program, available, can_track, require_access};
 pub(crate) use config::validate_config;
 
 use crate::{Actor, AppState, Error};
@@ -16,6 +18,19 @@ use config::Config;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
+
+pub(crate) async fn require_tracking(
+    conn: &mut PgConnection,
+    workspace: Uuid,
+) -> Result<(), Error> {
+    if can_track(conn, workspace).await? {
+        Ok(())
+    } else {
+        Err(Error::forbidden(
+            "Choose a plan or pause programs above its limit before you record referrals.",
+        ))
+    }
+}
 
 pub fn routes() -> Router<AppState> {
     Router::new()

@@ -71,6 +71,8 @@ pub(super) struct Rules {
     pub program_id: Uuid,
     pub currency: String,
     pub commission_bps: i32,
+    pub tier_sales: Option<i32>,
+    pub qualifying_sales: Option<i64>,
     pub flat_amount: i64,
     pub min_order: i64,
     pub hold_days: i32,
@@ -185,12 +187,25 @@ pub(super) async fn resolve(
     };
     let rules = sqlx::query_as::<_, Rules>(
         "SELECT p.id AS partner_id,p.program_id,g.currency,
-                coalesce(p.commission_bps,g.commission_bps) AS commission_bps,
+                coalesce(p.commission_bps,tier.commission_bps,g.commission_bps) AS commission_bps,
+                tier.sales AS tier_sales,history.total AS qualifying_sales,
                 CASE WHEN p.commission_bps IS NULL THEN g.flat_amount ELSE 0 END AS flat_amount,
                 g.min_order,g.hold_days,g.recurrence_months,
                 coalesce(lower(p.email)=lower(trim($3)),false) AS self_referral,c.sub_id
          FROM partners p JOIN programs g ON g.id=p.program_id
          LEFT JOIN clicks c ON c.partner_id=p.id AND c.id=$4
+         LEFT JOIN LATERAL (
+             SELECT count(*) AS total FROM conversions s
+             WHERE s.workspace_id=p.workspace_id AND s.program_id=p.program_id AND s.partner_id=p.id
+               AND s.review <> 'rejected' AND s.original_commission > 0 AND s.refunded < s.amount
+               AND s.dispute IS DISTINCT FROM 'open'
+             HAVING p.commission_bps IS NULL AND g.tiers <> '[]'::jsonb
+         ) history ON true
+         LEFT JOIN LATERAL (
+             SELECT t.sales,t.commission_bps
+             FROM jsonb_to_recordset(g.tiers) AS t(sales integer,commission_bps integer)
+             WHERE t.sales<=history.total ORDER BY t.sales DESC LIMIT 1
+         ) tier ON true
          WHERE p.workspace_id=$1 AND p.id=$2 AND p.status='approved' AND g.active
          FOR SHARE OF g,p",
     )
@@ -217,6 +232,7 @@ pub(super) async fn resolve(
         "source":source,"click_id":click,"sub_id":rules.sub_id,"candidates":candidates,
         "rule":{
             "commission_bps":rules.commission_bps,"flat_amount":rules.flat_amount,
+            "tier_sales":rules.tier_sales,"qualifying_sales":rules.qualifying_sales,
             "hold_days":rules.hold_days,"min_order":rules.min_order,"recurrence_months":rules.recurrence_months
         },
     });
@@ -269,9 +285,9 @@ pub(super) async fn lead(
     Json(input): Json<Lead>,
 ) -> Result<Json<Value>, Error> {
     actor.require(super::FINANCE)?;
-    crate::billing::require_access(&state.db, actor.workspace_id).await?;
     let mut tx = state.db.begin().await?;
     lock(&mut tx, actor.workspace_id).await?;
+    crate::billing::require_tracking(&mut tx, actor.workspace_id).await?;
     let hints = Hints {
         provider: &input.provider,
         customer_id: Some(&input.customer_id),

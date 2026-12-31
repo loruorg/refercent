@@ -3,6 +3,7 @@ import type { Partner, Program, View } from './model';
 import { programName } from './model';
 import { grid } from './grid';
 import { importPartners } from './import';
+import { readTiers, tierEditor } from './tiers';
 import {
   blank,
   button,
@@ -75,7 +76,7 @@ function rate(bps: number | null, optional = false) {
       step: '0.01',
       max: '100',
     },
-    optional ? 'Leave blank for the program rate.' : undefined,
+    optional ? 'Leave blank to use the program rate and tiers.' : undefined,
   );
 }
 
@@ -128,13 +129,17 @@ export function programForm(view: View, item?: Program) {
     item?.flat_amount ? 'fixed' : 'rate',
   );
   const fixed = amountField('Flat commission', 'flat_amount', item?.flat_amount ?? 0);
+  fixed.querySelector('input')!.min = '1';
   const percentage = rate(item?.commission_bps ?? 2000);
+  const base = percentage.querySelector('input')!;
+  const tiers = tierEditor(base, item?.tiers);
   function toggleCommission() {
     const flat = method.querySelector('select')!.value === 'fixed';
     fixed.hidden = !flat;
     fixed.querySelector('input')!.disabled = !flat;
     percentage.hidden = flat;
-    percentage.querySelector('input')!.disabled = flat;
+    base.disabled = flat;
+    tiers.update();
   }
   method.addEventListener('change', toggleCommission);
   toggleCommission();
@@ -187,6 +192,7 @@ export function programForm(view: View, item?: Program) {
         percentage,
         amountField('Minimum order', 'min_order', item?.min_order ?? 0),
       ),
+      tiers.controls,
       el(
         'div',
         'pair',
@@ -227,6 +233,7 @@ export function programForm(view: View, item?: Program) {
           terms: entry(data, 'terms'),
           currency: entry(data, 'currency').toUpperCase(),
           commission_bps: minorUnits(entry(data, 'commission_bps') || '0'),
+          tiers: readTiers(data),
           flat_amount: minorUnits(entry(data, 'flat_amount') || '0', 0),
           cookie_days: Number(data.get('cookie_days')),
           hold_days: Number(data.get('hold_days')),
@@ -247,6 +254,19 @@ export function programForm(view: View, item?: Program) {
       if (!item && result?.id) view.select(result.id);
       await view.refresh();
       notify(item ? 'Program saved.' : 'Program created.');
+    },
+  );
+}
+
+function pauseProgram(view: View, item: Program) {
+  edit(
+    'Pause ' + item.name + '?',
+    [hint('Referral links will stop working until you activate this program again.')],
+    'Pause program',
+    async () => {
+      await api('/api/programs/' + item.id, 'PATCH', { active: false });
+      await view.refresh();
+      notify('Program paused.');
     },
   );
 }
@@ -273,7 +293,8 @@ export function programs(view: View) {
           value: (item) =>
             item.flat_amount
               ? money(item.flat_amount, item.currency)
-              : percent(item.commission_bps),
+              : percent(item.commission_bps) +
+                (item.tiers?.length ? ' to ' + percent(item.tiers.at(-1)!.commission_bps) : ''),
         },
         {
           title: 'Window',
@@ -302,6 +323,9 @@ export function programs(view: View) {
                 location.hash = 'overview';
               }),
               view.manage && button('Edit', () => programForm(view, item)),
+              item.active &&
+                view.user.role === 'owner' &&
+                button('Pause', () => pauseProgram(view, item)),
             ),
         },
       ],

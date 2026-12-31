@@ -27,7 +27,18 @@ fn verify(payment: &Value, order: &Order) -> Result<(), Error> {
 }
 
 pub(super) async fn apply(db: &mut PgConnection, event: &Value) -> Result<(), Error> {
-    let data = event.get("data").unwrap_or(event);
+    let data = match event.get("event") {
+        None => event,
+        Some(kind) => {
+            let Some(status) = kind.as_str().and_then(|kind| kind.strip_prefix("payment.")) else {
+                return Ok(());
+            };
+            if event["data"]["payment_status"] != status {
+                return Err(invalid());
+            }
+            &event["data"]
+        }
+    };
     let refunded = match data["payment_status"].as_str() {
         Some("finished") => false,
         Some("refunded") => true,
@@ -42,6 +53,16 @@ pub(super) async fn apply(db: &mut PgConnection, event: &Value) -> Result<(), Er
     let payment = number(&data["payment_id"])?;
     if refunded {
         return refund(db, "turmite", &payment, order.amount).await;
+    }
+    // A delayed finish for a refunded coin must not claim the invoice's only receipt.
+    let reversed = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM billing_refunds WHERE provider='turmite' AND payment_id=$1)",
+    )
+    .bind(&payment)
+    .fetch_one(&mut *db)
+    .await?;
+    if reversed {
+        return Ok(());
     }
     let start = Utc::now();
     settle(

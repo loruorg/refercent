@@ -1,4 +1,53 @@
 use super::*;
+use axum::{Router, http::HeaderMap, routing::post};
+use sqlx::PgPool;
+use std::{collections::HashMap, sync::Arc};
+use tokio::sync::{Semaphore, oneshot};
+
+#[test]
+fn stripe_checkout_carries_the_order_through_to_renewals() {
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    let id = Uuid::now_v7();
+    let key = crate::token();
+    for customer in [None, Some("cus_test")] {
+        let request = card_request(
+            &http,
+            "https://example.org",
+            &key,
+            "price_plan",
+            id,
+            customer,
+        )
+        .build()
+        .unwrap();
+        assert_eq!(request.method(), reqwest::Method::POST);
+        assert_eq!(
+            request.url().as_str(),
+            "https://api.stripe.com/v1/checkout/sessions"
+        );
+        assert!(request.headers()["authorization"] == format!("Bearer {key}"));
+        assert_eq!(request.headers()["idempotency-key"], id.to_string());
+        let form = request.body().unwrap().as_bytes().unwrap();
+        let fields: HashMap<_, _> = url::form_urlencoded::parse(form).into_owned().collect();
+        assert_eq!(fields["mode"], "subscription");
+        assert_eq!(fields["payment_method_types[0]"], "card");
+        assert_eq!(fields["line_items[0][price]"], "price_plan");
+        assert_eq!(fields["line_items[0][quantity]"], "1");
+        assert_eq!(fields["client_reference_id"], id.to_string());
+        assert_eq!(
+            fields["subscription_data[metadata][refercent_order_id]"],
+            id.to_string()
+        );
+        assert_eq!(
+            fields["success_url"],
+            "https://example.org/app?checkout=done#billing"
+        );
+        assert_eq!(fields["cancel_url"], "https://example.org/app#billing");
+        assert_eq!(fields.get("customer").map(String::as_str), customer);
+        let ttl = fields["expires_at"].parse::<i64>().unwrap() - Utc::now().timestamp();
+        assert!((1800..=1860).contains(&ttl));
+    }
+}
 
 #[test]
 fn amount_currency_and_interval_must_match_before_checkout() {
@@ -23,11 +72,6 @@ fn amount_currency_and_interval_must_match_before_checkout() {
     price["currency"] = json!("eur");
     assert!(!matches_price(&plan, &price));
 }
-
-use axum::{Router, http::HeaderMap, routing::post};
-use sqlx::PgPool;
-use std::sync::Arc;
-use tokio::sync::{Semaphore, oneshot};
 
 #[sqlx::test(migrations = "./migrations")]
 async fn turmite_checkout_resumes_without_opening_another_invoice(db: PgPool) -> Result<(), Error> {
@@ -68,6 +112,7 @@ async fn turmite_checkout_resumes_without_opening_another_invoice(db: PgPool) ->
                 assert_eq!(data["cancel_url"], "https://example.org/app#billing");
                 Json(
                     json!({"id":"4231","invoice_url":"https://pay.example.org/i/test",
+                    "price_amount":"12.34","price_currency":"usd","order_id":data["order_id"],
                     "expiration_estimate_date":Utc::now()+Duration::hours(1)}),
                 )
             },
@@ -87,7 +132,7 @@ async fn turmite_checkout_resumes_without_opening_another_invoice(db: PgPool) ->
         http: reqwest::Client::builder().no_proxy().build().unwrap(),
         login_slots: Arc::new(Semaphore::new(1)),
     };
-    let config = Config {
+    let mut config = Config {
         stripe: None,
         turmite: Some(Turmite {
             base,
@@ -115,6 +160,13 @@ async fn turmite_checkout_resumes_without_opening_another_invoice(db: PgPool) ->
     assert_eq!(first["url"], "https://pay.example.org/i/test");
     let Json(resumed) = start(&state, workspace, &config, &input).await?;
     assert_eq!(resumed, first);
+    config.plans[0].amount += 1;
+    let error = start(&state, workspace, &config, &input).await.unwrap_err();
+    assert_eq!(error.0, axum::http::StatusCode::CONFLICT);
+    config.plans[0].amount -= 1;
+    config.plans[0].max_programs += 1;
+    let error = start(&state, workspace, &config, &input).await.unwrap_err();
+    assert_eq!(error.0, axum::http::StatusCode::CONFLICT);
     let orders: Vec<(String, Vec<u8>)> =
         sqlx::query_as("SELECT checkout_id,sealed_url FROM billing_orders WHERE workspace_id=$1")
             .bind(workspace)

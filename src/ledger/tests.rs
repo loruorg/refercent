@@ -36,14 +36,16 @@ impl Workspace {
         ).bind(id).bind(Uuid::now_v7()).bind(crate::auth::digest(&session))
             .bind(Uuid::now_v7()).bind(Uuid::now_v7()).bind(partner)
             .bind(Uuid::now_v7()).bind(Uuid::now_v7()).execute(&db).await.unwrap();
-        let app = routes().with_state(AppState {
-            db: db.clone(),
-            key: [0; 32],
-            site_url: "https://example.org".into(),
-            api_url: "https://example.org".into(),
-            http: reqwest::Client::new(),
-            login_slots: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
-        });
+        let app = routes()
+            .merge(crate::management::routes())
+            .with_state(AppState {
+                db: db.clone(),
+                key: [0; 32],
+                site_url: "https://example.org".into(),
+                api_url: "https://example.org".into(),
+                http: reqwest::Client::new(),
+                login_slots: std::sync::Arc::new(tokio::sync::Semaphore::new(1)),
+            });
         Self {
             db,
             app,
@@ -54,9 +56,14 @@ impl Workspace {
     }
 
     async fn request(&self, path: &str, body: Value, expected: StatusCode) -> Value {
+        let method = if body.is_null() { "GET" } else { "POST" };
+        self.send(method, path, body, expected).await
+    }
+
+    async fn send(&self, method: &str, path: &str, body: Value, expected: StatusCode) -> Value {
         let request = Request::builder()
             .uri(path)
-            .method(if body.is_null() { "GET" } else { "POST" })
+            .method(method)
             .header("content-type", "application/json")
             .header("cookie", format!("rc_session={}", self.session))
             .body(Body::from(body.to_string()))
@@ -254,4 +261,149 @@ async fn holds_and_disputes_block_payouts_and_self_referrals_pay_nothing(db: PgP
     assert_eq!(shop.balance().await["held"], 200);
     shop.request("/api/payouts", payment, StatusCode::CONFLICT)
         .await;
+}
+
+fn tier_sale(order: &str, code: &str) -> Value {
+    json!({"order_id":order,"code":code,"currency":"USD","amount":1000})
+}
+
+async fn tiered_program(shop: &Workspace) -> String {
+    let programs = shop.api("/api/programs", Value::Null).await;
+    let program = programs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["slug"] == "store")
+        .unwrap();
+    assert_eq!(program["tiers"], json!([]));
+    let path = format!("/api/programs/{}", program["id"].as_str().unwrap());
+    let tiers = json!([{"sales":1,"commission_bps":2500},{"sales":2,"commission_bps":3500}]);
+    let result = shop
+        .send("PATCH", &path, json!({"tiers":tiers}), StatusCode::OK)
+        .await;
+    assert_eq!(result["tiers"], tiers);
+    path
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn tier_boundaries_are_serialized_and_past_rates_stay_fixed(db: PgPool) {
+    let shop = Workspace::new(db).await;
+    let program = tiered_program(&shop).await;
+    let (a, b) = tokio::join!(
+        shop.api("/api/conversions", tier_sale("a", "alpha")),
+        shop.api("/api/conversions", tier_sale("b", "alpha"))
+    );
+    let mut amounts = [
+        a["commission"].as_i64().unwrap(),
+        b["commission"].as_i64().unwrap(),
+    ];
+    amounts.sort();
+    assert_eq!(amounts, [200, 250]);
+    let beta = shop
+        .api("/api/conversions", tier_sale("other", "beta"))
+        .await;
+    assert_eq!(beta["commission"], 200);
+    let third = shop
+        .api("/api/conversions", tier_sale("third", "alpha"))
+        .await;
+    assert_eq!(third["commission"], 350);
+    assert_eq!(third["reason"], "tier");
+    let path = format!("/api/conversions/{}", third["id"].as_str().unwrap());
+    let original = shop.api(&path, Value::Null).await;
+    let rule = &original["attribution"]["rule"];
+    assert_eq!(rule["commission_bps"], 3500);
+    assert_eq!(rule["qualifying_sales"], 2);
+    assert_eq!(rule["tier_sales"], 2);
+    shop.send(
+        "PATCH",
+        &program,
+        json!({"flat_amount":100}),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    shop.send("PATCH", &program, json!({"tiers":[]}), StatusCode::OK)
+        .await;
+    assert_eq!(shop.api(&path, Value::Null).await, original);
+    let replay = shop
+        .api("/api/conversions", tier_sale("third", "alpha"))
+        .await;
+    assert_eq!(replay["status"], "duplicate");
+    let fourth = shop
+        .api("/api/conversions", tier_sale("fourth", "alpha"))
+        .await;
+    assert_eq!(fourth["commission"], 200);
+    let refund = shop
+        .api(&format!("{path}/refund"), json!({"refunded":500}))
+        .await;
+    assert_eq!(refund["commission"], 175);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn tiers_exclude_rejections_refunds_and_disputes_and_respect_overrides(db: PgPool) {
+    let shop = Workspace::new(db).await;
+    tiered_program(&shop).await;
+    let rejected = shop
+        .api("/api/conversions", tier_sale("rejected", "alpha"))
+        .await;
+    shop.api(
+        &format!(
+            "/api/commissions/{}/reject",
+            rejected["id"].as_str().unwrap()
+        ),
+        json!({}),
+    )
+    .await;
+    let refunded = shop.approved_sale("refund", 1000).await;
+    shop.api(
+        &format!("/api/conversions/{refunded}/refund"),
+        json!({"refunded":1000}),
+    )
+    .await;
+    let disputed = shop.approved_sale("dispute", 1000).await;
+    let mut tx = shop.db.begin().await.unwrap();
+    record(
+        &mut tx,
+        shop.id,
+        Event::Refund(Refund {
+            provider: "manual".into(),
+            order_id: "dispute".into(),
+            refunded: Some(0),
+            dispute: Some(Dispute::Open),
+        }),
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let sale = shop
+        .api("/api/conversions", tier_sale("one", "alpha"))
+        .await;
+    assert_eq!(sale["commission"], 200);
+    let details = shop
+        .api(&format!("/api/conversions/{disputed}"), Value::Null)
+        .await;
+    assert_eq!(details["attribution"]["rule"]["qualifying_sales"], 0);
+    let path = format!("/api/conversions/{}/refund", sale["id"].as_str().unwrap());
+    shop.api(&path, json!({"refunded":500})).await;
+    let second = shop
+        .api("/api/conversions", tier_sale("two", "alpha"))
+        .await;
+    assert_eq!(second["commission"], 250);
+    shop.send(
+        "PATCH",
+        &format!("/api/partners/{}", shop.partner),
+        json!({"commission_bps":1500}),
+        StatusCode::OK,
+    )
+    .await;
+    let custom = shop
+        .api("/api/conversions", tier_sale("custom", "alpha"))
+        .await;
+    assert_eq!(custom["commission"], 150);
+    let custom = shop
+        .api(
+            &format!("/api/conversions/{}", custom["id"].as_str().unwrap()),
+            Value::Null,
+        )
+        .await;
+    assert!(custom["attribution"]["rule"]["tier_sales"].is_null());
 }
