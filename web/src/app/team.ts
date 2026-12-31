@@ -15,6 +15,7 @@ import {
   modal,
   section,
   stamp,
+  words,
 } from './ui';
 
 interface Member {
@@ -137,7 +138,7 @@ export async function team(view: View) {
       [
         { title: 'Name', value: (item) => item.name },
         { title: 'Email', value: (item) => item.email },
-        { title: 'Role', value: (item) => item.role },
+        { title: 'Role', value: (item) => words(item.role) },
         {
           title: '',
           render: (item) =>
@@ -156,6 +157,7 @@ export async function team(view: View) {
                         await api('/api/team/' + item.user_id, 'DELETE');
                         await view.refresh();
                       },
+                      { danger: true, done: 'Member removed.' },
                     );
                   }),
                 ),
@@ -171,7 +173,7 @@ export async function team(view: View) {
           invitations,
           [
             { title: 'Email', value: (item) => item.email },
-            { title: 'Role', value: (item) => item.role },
+            { title: 'Role', value: (item) => words(item.role) },
             {
               title: 'Expires',
               value: (item) => item.expires_at,
@@ -189,6 +191,7 @@ export async function team(view: View) {
                       await api('/api/team/invitations/' + item.id, 'DELETE');
                       await view.refresh();
                     },
+                    { danger: true, done: 'Invitation revoked.' },
                   );
                 }),
             },

@@ -1,0 +1,396 @@
+---
+const partners = ['Review', 'Video', 'Email'];
+const tiers = [
+  { rate: '20%', from: 'Sale 1' },
+  { rate: '25%', from: 'Sale 6' },
+  { rate: '30%', from: 'Sale 13' },
+];
+const channels = [
+  { name: 'Newsletter', id: 'newsletter', clicks: 84, sales: 9 },
+  { name: 'Video', id: 'video', clicks: 212, sales: 11 },
+  { name: 'Podcast', id: 'podcast', clicks: 37, sales: 6 },
+];
+---
+
+<div class="demos">
+  <article data-demo="credit">
+    <div class="stage" data-no-copy>
+      <div class="clicks">
+        <img src="/coins/face-gold.webp" width="44" height="44" alt="" class="token" />
+        {partners.map((name) => (
+          <span class="click">{name}</span>
+        ))}
+      </div>
+      <div class="segments" role="group" aria-label="Credit goes to">
+        <button type="button" value="first" aria-pressed="false">
+          First click
+        </button>
+        <button type="button" value="last" aria-pressed="true">
+          Last click
+        </button>
+      </div>
+    </div>
+    <h3>First or last click</h3>
+    <p>Pick who gets credit when two partners refer the same buyer.</p>
+  </article>
+
+  <article data-demo="tiers">
+    <div class="stage" data-no-copy>
+      <div class="steps">
+        {tiers.map((tier, index) => (
+          <div class:list={['step', { reached: !index }]}>
+            <span class="rate figures">{tier.rate}</span>
+            <span class="block" />
+            <span class="from">{tier.from}</span>
+          </div>
+        ))}
+      </div>
+      <button type="button" class="button secondary">
+        <span>Add sales</span>{' '}
+        <output class="figures" aria-label="Sales so far">
+          1
+        </output>
+      </button>
+    </div>
+    <h3>Rates that rise with sales</h3>
+    <p>Start partners at one rate and pay more after they pass your target.</p>
+  </article>
+
+  <article data-demo="refund">
+    <div class="stage" data-no-copy>
+      <dl>
+        <div>
+          <dt>Order</dt>
+          <dd class="figures order">$200.00</dd>
+        </div>
+        <div>
+          <dt>Commission</dt>
+          <dd class="figures earned">$40.00</dd>
+        </div>
+      </dl>
+      <div class="money" aria-hidden="true">
+        <span class="paid">
+          <span></span>
+        </span>
+      </div>
+      <button type="button" class="button secondary">
+        Refund $50
+      </button>
+    </div>
+    <h3>Refunds adjust the commission</h3>
+    <p>The partner balance follows the order, even after you have paid it.</p>
+  </article>
+
+  <article data-demo="hold">
+    <div class="stage" data-no-copy>
+      <div class="days" aria-hidden="true">
+        {Array.from({ length: 30 }, () => (
+          <span />
+        ))}
+      </div>
+      <p class="state" role="status">
+        On hold for 30 days
+      </p>
+      <button type="button" class="button secondary">
+        Skip 30 days
+      </button>
+    </div>
+    <h3>A hold before payout</h3>
+    <p>Commissions wait out your refund window. Then you can pay them.</p>
+  </article>
+
+  <article data-demo="links">
+    <div class="stage" data-no-copy>
+      <p class="link">
+        example.com/r/river?sub_id=<strong>newsletter</strong>
+      </p>
+      <dl>
+        <div>
+          <dt>Clicks</dt>
+          <dd class="figures" data-count="clicks">
+            84
+          </dd>
+        </div>
+        <div>
+          <dt>Sales</dt>
+          <dd class="figures" data-count="sales">
+            9
+          </dd>
+        </div>
+      </dl>
+      <div class="segments" role="group" aria-label="Channel">
+        {channels.map((channel, index) => (
+          <button
+            type="button"
+            value={channel.id}
+            data-clicks={channel.clicks}
+            data-sales={channel.sales}
+            aria-pressed={String(!index) as 'true' | 'false'}
+          >
+            {channel.name}
+          </button>
+        ))}
+      </div>
+    </div>
+    <h3>A link for each channel</h3>
+    <p>In their portal, partners can compare a newsletter with a podcast.</p>
+  </article>
+
+  <article data-demo="agent">
+    <div class="stage" data-no-copy>
+      <p class="question">Why did River earn $9.80 on order 1042?</p>
+      <p class="answer">River had the last click before the sale. The rate was 20% of $49.00.</p>
+      <button type="button" class="button secondary">
+        Ask again
+      </button>
+    </div>
+    <h3>Answers for your coding agent</h3>
+    <p>The CLI and MCP server read your sales and balances. They change nothing.</p>
+  </article>
+</div>
+<script>
+  import './demos';
+</script>
+<style>
+  .demos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  article {
+    padding: 0.5rem 0.5rem 1.15rem;
+    border-radius: var(--frame);
+    background: var(--surface);
+  }
+  h3 {
+    margin: 0.95rem 0.75rem 0.2rem;
+  }
+  article > p {
+    margin-inline: 0.75rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 13rem;
+    padding: 1.5rem 1.25rem 1.1rem;
+    border-radius: calc(var(--frame) - 0.5rem);
+    background: var(--bg);
+    font-size: 0.875rem;
+  }
+  .stage .button {
+    min-height: 2rem;
+    font-size: 0.8125rem;
+  }
+  @media (scripting: none) {
+    .stage :is(button, .segments) {
+      display: none;
+    }
+    .stage {
+      justify-content: center;
+    }
+  }
+  dl,
+  dd {
+    margin: 0;
+  }
+  dt {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  dd {
+    font-size: 1.375rem;
+    font-weight: 620;
+    line-height: 1.3;
+  }
+  .stage dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    width: 100%;
+  }
+
+  .clicks {
+    --column: 5rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, var(--column));
+    padding-top: 5rem;
+  }
+  .click {
+    position: relative;
+    text-align: center;
+    color: var(--muted);
+    font-weight: 550;
+    transition: color var(--steady) ease;
+  }
+  .click::before {
+    content: '';
+    position: absolute;
+    top: -0.9rem;
+    left: calc(50% - 0.25rem);
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--line);
+  }
+  .click:last-child {
+    color: var(--text);
+  }
+  [data-credit='first'] .click:last-child {
+    color: var(--muted);
+  }
+  [data-credit='first'] .click:nth-of-type(1) {
+    color: var(--text);
+  }
+  .token {
+    position: absolute;
+    top: 0.75rem;
+    left: calc(var(--column) / 2 - 1.375rem);
+    transform: translateX(10rem);
+    transition: transform 420ms var(--ease-in-out);
+  }
+  [data-credit='first'] .token {
+    transform: none;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 4.25rem);
+    align-items: end;
+    gap: 0.25rem;
+    text-align: center;
+  }
+  .step {
+    display: grid;
+    gap: 0.3rem;
+    color: var(--muted);
+    transition: color var(--steady) ease;
+  }
+  .step.reached {
+    color: var(--text);
+  }
+  .rate {
+    font-size: 1rem;
+    font-weight: 620;
+  }
+  .from {
+    font-size: 0.75rem;
+  }
+  .block {
+    position: relative;
+    overflow: hidden;
+    height: 1.5rem;
+    border-radius: 0.3rem;
+    background: var(--soft);
+  }
+  .step:nth-child(2) .block {
+    height: 2.5rem;
+  }
+  .step:nth-child(3) .block {
+    height: 3.75rem;
+  }
+  .block::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: translateY(101%);
+    transition: transform 420ms var(--ease-out);
+  }
+  .reached .block::after {
+    transform: none;
+  }
+
+  .money {
+    overflow: hidden;
+    width: 100%;
+    height: 1rem;
+    border-radius: 0.3rem;
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--soft) 0 0.25rem,
+      transparent 0.25rem 0.5rem
+    );
+  }
+  .paid {
+    display: block;
+    height: 100%;
+    background: color-mix(in srgb, var(--muted) 45%, var(--bg));
+    transform-origin: left;
+    transition: transform 420ms var(--ease-out);
+  }
+  .paid span {
+    display: block;
+    width: 20%;
+    height: 100%;
+    background: var(--accent);
+    border-right: 2px solid var(--bg);
+  }
+  [data-refunded] .paid {
+    transform: scaleX(0.75);
+  }
+
+  .days {
+    display: grid;
+    grid-template-columns: repeat(10, 0.75rem);
+    gap: 0.4rem;
+  }
+  .days span {
+    height: 0.75rem;
+    border-radius: 50%;
+    background: var(--soft);
+    transition: background-color 160ms ease;
+  }
+  .days .done {
+    background: var(--accent);
+  }
+  .state {
+    font-weight: 550;
+  }
+
+  .link {
+    align-self: stretch;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+  .link strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+  [data-demo='links'] dl {
+    max-width: 13rem;
+    text-align: center;
+  }
+
+  .question,
+  .answer {
+    max-width: 88%;
+    line-height: 1.4;
+  }
+  .question {
+    align-self: flex-end;
+    padding: 0.45rem 0.8rem;
+    border-radius: 0.9rem 0.9rem 0.25rem;
+    background: var(--soft);
+  }
+  .answer {
+    align-self: flex-start;
+  }
+  @media (max-width: 960px) {
+    .demos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 620px) {
+    .demos {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,6 +1,15 @@
 import { el, entry, link, message, required } from '../app/ui';
 import { api } from '../lib/api';
-import { account, days, duration, externalLink, feedback, rate, signIn, terms } from './shared';
+import {
+  account,
+  days,
+  duration,
+  externalLink,
+  feedback,
+  rateRange,
+  signIn,
+  terms,
+} from './shared';
 import type { Account, Listing, Membership } from './shared';
 
 const query = new URLSearchParams(location.search);
@@ -38,7 +47,7 @@ async function browse() {
       'rc-stack',
       el('h2', '', link(program.name, url)),
       el('p', 'rc-muted', program.description || program.website),
-      el('small', '', days(program.cookie_days) + ' to refer a sale'),
+      el('small', 'rc-muted', days(program.cookie_days) + ' to refer a sale'),
     );
     results.append(
       el(
@@ -48,7 +57,7 @@ async function browse() {
         el(
           'div',
           'rc-rate',
-          el('strong', '', rate(program)),
+          el('strong', '', rateRange(program)),
           el('small', 'rc-muted', duration(program)),
         ),
         link('View terms', url, 'button secondary'),

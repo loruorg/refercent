@@ -191,15 +191,6 @@ function milling() {
 
 function coin({ id, x, y, roll, size, yaw, swing, angle, time }) {
   const m = materials[id];
-  const paint = ["edge", "coin", "rim", "bevel"]
-    .map((key) =>
-      gradient(
-        `${id}-${key}`,
-        m[key],
-        key === "edge" ? [0, 0, 0, 1] : [0.19, 0.04, 0.77, 1],
-      ),
-    )
-    .join("");
   const frames = [
     [0, yaw],
     [26, yaw - swing],
@@ -238,16 +229,49 @@ function coin({ id, x, y, roll, size, yaw, swing, angle, time }) {
   );
   return {
     styles,
-    paint,
+    paint: paint(id, ["edge", "coin", "rim", "bevel"]),
     art: `<g transform="translate(${x} ${y}) rotate(${roll}) scale(${size})">${rear}${wall}${front}</g>`,
   };
+}
+
+function paint(id, keys) {
+  return keys
+    .map((key) =>
+      gradient(
+        `${id}-${key}`,
+        materials[id][key],
+        key === "edge" ? [0, 0, 0, 1] : [0.19, 0.04, 0.77, 1],
+      ),
+    )
+    .join("");
+}
+
+const disk = `<clipPath id="disk"><circle r="${radius}"/></clipPath>`;
+
+export function single(id) {
+  const settings = coins.find((item) => item.id === id);
+  const { paint, art } = coin({ ...settings, x: 190, y: 185, size: 1 });
+  return svg(380, 370, `Refercent ${id} coin`, "", disk + milling() + paint, art);
+}
+
+// The split coin on the home page clips two of these faces, so they have no tilt.
+export function flat(id) {
+  const size = 2 * radius;
+  return svg(
+    size,
+    size,
+    `Refercent ${id} coin face`,
+    "",
+    paint(id, ["coin", "rim", "bevel"]),
+    `<g transform="translate(${radius} ${radius})">${face(id, materials[id], 0)}</g>`,
+  );
 }
 
 export function hero() {
   const objects = coins.map(coin);
   const ambient =
     '<radialGradient id="ambient"><stop stop-color="#082c22" stop-opacity=".16"/><stop offset="1" stop-color="#082c22" stop-opacity="0"/></radialGradient>';
-  const defs = `<clipPath id="disk"><circle r="${radius}"/></clipPath>${ambient}${milling()}${objects.map((o) => o.paint).join("")}`;
+  const defs = `${disk}${ambient}${milling()}${objects.map((o) => o.paint).join("")}`;
   const styles = objects.map((o) => o.styles).join("");
   const art =
     `<g fill="url(#ambient)">

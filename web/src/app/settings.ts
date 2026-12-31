@@ -1,6 +1,7 @@
 import { api, apiBase } from '../lib/api';
 import type { View } from './model';
 export { team } from './team';
+import { activity } from './explain';
 import { grid } from './grid';
 import {
   blank,
@@ -98,6 +99,7 @@ function connection(view: View, item: Connector) {
         await api(path, 'DELETE');
         await view.refresh();
       },
+      { danger: true, done: provider + ' disconnected.' },
     );
   };
   return el(
@@ -204,6 +206,7 @@ export async function integrations(view: View) {
                       await api('/api/keys/' + item.id, 'DELETE');
                       await view.refresh();
                     },
+                    { danger: true, done: 'API key revoked.' },
                   );
                 }),
             },
@@ -232,7 +235,7 @@ export async function audit() {
         {
           title: 'Action',
           value: (item) => item.action,
-          render: (item) => item.action.replace(/[._]/g, ' '),
+          render: (item) => activity(item.action),
         },
         { title: 'Record ID', value: (item) => item.entity_id },
       ],
@@ -321,6 +324,7 @@ export function billing(view: View) {
                       ' / ' +
                       duration,
                     () => redirect('checkout', { provider, plan: item.id }),
+                    selection === item && provider === choices[0] ? 'primary' : 'quiet',
                   );
             }),
           ),

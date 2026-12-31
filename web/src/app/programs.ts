@@ -19,11 +19,14 @@ import {
   minorUnits,
   modal,
   money,
+  moneyField,
   notify,
+  readMoney,
   rowLabel,
   section,
   stamp,
   status,
+  words,
 } from './ui';
 
 interface Creative {
@@ -80,16 +83,6 @@ function rate(bps: number | null, optional = false) {
   );
 }
 
-export function amountField(label: string, name: string, value?: number) {
-  return field(label, name, {
-    type: 'number',
-    min: '0',
-    step: '1',
-    inputMode: 'numeric',
-    value: value == null ? '' : String(value),
-  });
-}
-
 function programChoice(view: View, selected?: string) {
   return choose(
     'Program',
@@ -128,15 +121,29 @@ export function programForm(view: View, item?: Program) {
     ],
     item?.flat_amount ? 'fixed' : 'rate',
   );
-  const fixed = amountField('Flat commission', 'flat_amount', item?.flat_amount ?? 0);
-  fixed.querySelector('input')!.min = '1';
+  const currency = field('Currency', 'currency', {
+    value: item?.currency ?? 'USD',
+    maxLength: 3,
+    minLength: 3,
+    pattern: '[a-zA-Z]{3}',
+  });
+  const code = currency.querySelector('input')!;
+  const fixed = moneyField('Flat commission', 'flat_amount', code.value, item?.flat_amount ?? 0);
+  const order = moneyField('Minimum order', 'min_order', code.value, item?.min_order ?? 0);
+  const payout = moneyField('Minimum payout', 'min_payout', code.value, item?.min_payout ?? 0);
+  function setCurrency() {
+    for (const amount of [fixed, order, payout]) amount.setCurrency(code.value);
+    fixed.input.min = fixed.input.step;
+  }
+  code.addEventListener('input', setCurrency);
+  setCurrency();
   const percentage = rate(item?.commission_bps ?? 2000);
   const base = percentage.querySelector('input')!;
   const tiers = tierEditor(base, item?.tiers);
   function toggleCommission() {
     const flat = method.querySelector('select')!.value === 'fixed';
-    fixed.hidden = !flat;
-    fixed.querySelector('input')!.disabled = !flat;
+    fixed.node.hidden = !flat;
+    fixed.input.disabled = !flat;
     percentage.hidden = flat;
     base.disabled = flat;
     tiers.update();
@@ -173,30 +180,13 @@ export function programForm(view: View, item?: Program) {
         value: item?.website ?? '',
       }),
       slug,
-      el(
-        'div',
-        'pair',
-        field('Currency', 'currency', {
-          value: item?.currency ?? 'USD',
-          maxLength: 3,
-          minLength: 3,
-          pattern: '[a-zA-Z]{3}',
-        }),
-        method,
-      ),
-      hint('Enter fixed amounts in the smallest currency unit. For USD, enter 500 for $5.00.'),
-      el(
-        'div',
-        'pair',
-        fixed,
-        percentage,
-        amountField('Minimum order', 'min_order', item?.min_order ?? 0),
-      ),
+      el('div', 'pair', currency, method),
+      el('div', 'pair', fixed.node, percentage, order.node),
       tiers.controls,
       el(
         'div',
         'pair',
-        amountField('Minimum payout', 'min_payout', item?.min_payout ?? 0),
+        payout.node,
         numberField('Hold period (days)', 'hold_days', item?.hold_days ?? 30, 0, 365),
       ),
       el('div', 'pair', interval, period),
@@ -222,6 +212,7 @@ export function programForm(view: View, item?: Program) {
     ],
     item ? 'Save changes' : 'Create program',
     async (data) => {
+      const unit = entry(data, 'currency').toUpperCase();
       const result = await api<Program>(
         item ? '/api/programs/' + item.id : '/api/programs',
         item ? 'PATCH' : 'POST',
@@ -231,14 +222,14 @@ export function programForm(view: View, item?: Program) {
           website: entry(data, 'website'),
           description: entry(data, 'description'),
           terms: entry(data, 'terms'),
-          currency: entry(data, 'currency').toUpperCase(),
+          currency: unit,
           commission_bps: minorUnits(entry(data, 'commission_bps') || '0'),
           tiers: readTiers(data),
-          flat_amount: minorUnits(entry(data, 'flat_amount') || '0', 0),
+          flat_amount: readMoney(data, 'flat_amount', unit),
           cookie_days: Number(data.get('cookie_days')),
           hold_days: Number(data.get('hold_days')),
-          min_payout: minorUnits(entry(data, 'min_payout'), 0),
-          min_order: minorUnits(entry(data, 'min_order'), 0),
+          min_payout: readMoney(data, 'min_payout', unit),
+          min_order: readMoney(data, 'min_order', unit),
           attribution: entry(data, 'attribution'),
           active: data.has('active'),
           public: data.has('public'),
@@ -266,8 +257,8 @@ function pauseProgram(view: View, item: Program) {
     async () => {
       await api('/api/programs/' + item.id, 'PATCH', { active: false });
       await view.refresh();
-      notify('Program paused.');
     },
+    { danger: true, done: 'Program paused.' },
   );
 }
 
@@ -356,6 +347,7 @@ function editCreative(view: View) {
       });
       await view.refresh();
     },
+    { done: 'Resource shared with partners.' },
   );
 }
 
@@ -400,6 +392,7 @@ export async function resources(view: View) {
                       await api('/api/creatives/' + item.id, 'DELETE');
                       await view.refresh();
                     },
+                    { danger: true, done: 'Resource removed.' },
                   );
                 })
               : '',
@@ -454,7 +447,7 @@ function partnerForm(view: View, item?: Partner) {
         choose(
           'Status',
           'status',
-          statusChoices.map((value) => [value, value]),
+          statusChoices.map((value) => [value, words(value)]),
           item?.status ?? 'approved',
         ),
         rate(item?.commission_bps ?? null, true),

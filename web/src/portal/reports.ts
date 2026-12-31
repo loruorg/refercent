@@ -1,5 +1,6 @@
 import { el, entry, message, stamp } from '../app/ui';
 import { api } from '../lib/api';
+import { play } from '../lib/sound';
 import { action, amount, fact, feedback } from './shared';
 import type { PartnerTerms } from './shared';
 import type { Resource } from './links';
@@ -267,8 +268,10 @@ export function payoutSettings(partner: PartnerTerms) {
       await api('/api/portal/' + partner.id + '/payout', 'PUT', destination);
       Object.assign(partner, destination);
       note.textContent = 'Payout details saved.';
+      play('done');
     } catch (failure) {
       note.textContent = message(failure);
+      play('error');
     } finally {
       button.disabled = method.disabled = address.disabled = false;
     }

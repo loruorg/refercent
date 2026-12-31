@@ -78,7 +78,9 @@ function markdown({ $, url, title }) {
   const main = $('main');
   if (!title || main.find('h1').length !== 1) throw new Error('Check the main heading on ' + url);
   main
-    .find('script,style,svg,nav,form,noscript,button,[aria-hidden="true"],[data-no-copy]')
+    .find(
+      'script,style,svg,nav,form,noscript,button,[aria-hidden="true"],[data-no-copy],img[alt=""]',
+    )
     .remove();
   main
     .find('.calculator')

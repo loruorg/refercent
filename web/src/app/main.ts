@@ -1,6 +1,7 @@
 import { createRecoveryCode, recover } from './recovery';
 import { captureTeamInvitation, offerTeamInvitation } from './team';
 import { api, ApiError } from '../lib/api';
+import { play } from '../lib/sound';
 import type { Billing, Identity, Program, View } from './model';
 import {
   button,
@@ -10,12 +11,14 @@ import {
   entry,
   field,
   hint,
+  icon,
   link,
   message,
   modal,
   notify,
   required,
   rowLabel,
+  words,
 } from './ui';
 import { programs, partners, resources } from './programs';
 import { overview, traffic } from './overview';
@@ -30,6 +33,8 @@ const workspace = required('#workspace');
 const main = required('#content');
 const navigation = required('#navigation');
 const menu = required('#menu');
+const sections = required('#sections');
+const marker = el('span', 'marker');
 const query = new URLSearchParams(location.search);
 let signup = query.get('mode') === 'signup';
 const next = query.get('next') ?? '';
@@ -37,12 +42,16 @@ let current: Identity | undefined;
 let selected = '';
 let revision = 0;
 
+// A returning member sees the workspace frame while the session loads, not the sign-in form.
+const returning = 'refercent.returning';
+
 function showAuth() {
+  localStorage.removeItem(returning);
   current = undefined;
   workspace.hidden = true;
   start.hidden = false;
   main.replaceChildren();
-  required('#sections').replaceChildren();
+  sections.replaceChildren();
   required('#switcher').replaceChildren();
   required('#account').textContent = 'Account';
   required('#account').removeAttribute('aria-label');
@@ -89,6 +98,7 @@ access.addEventListener('submit', async (event) => {
     await enter(user);
   } catch (error) {
     authError.textContent = message(error);
+    play('error');
   } finally {
     submit.disabled = false;
   }
@@ -109,6 +119,7 @@ async function enter(user: Identity) {
   signup = false;
   start.hidden = true;
   workspace.hidden = false;
+  localStorage.setItem(returning, 'yes');
   current = user;
   selected = '';
   required('#account').textContent = user.name;
@@ -133,17 +144,6 @@ const paths = {
   billing: 'M3 5h18v14H3zM3 10h18M7 15h4',
 };
 
-function icon(name: keyof typeof paths) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', paths[name]);
-  svg.append(path);
-  return svg;
-}
-
 const pages = [
   ['overview', 'Overview', overview],
   ['programs', 'Programs', programs],
@@ -165,7 +165,9 @@ function showMenu(open: boolean) {
 }
 menu.addEventListener('click', () => showMenu(!navigation.classList.contains('open')));
 navigation.addEventListener('click', (event) => {
-  if (event.target instanceof Element && event.target.closest('a')) showMenu(false);
+  if (!(event.target instanceof Element) || !event.target.closest('a')) return;
+  if (event.target.closest('.nav-item:not([aria-current])')) play('tap');
+  showMenu(false);
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && navigation.classList.contains('open')) {
@@ -189,7 +191,7 @@ required('#account').addEventListener('click', () => {
   modal(
     'Account',
     rowLabel(user.name, user.email),
-    rowLabel(user.workspace_name, user.role),
+    rowLabel(user.workspace_name, words(user.role)),
     user.workspaces.length > 1 &&
       el('div', 'stack', el('label', 'field', 'Workspace', workspaces), change),
     link('Open partner portal', '/partners'),
@@ -243,10 +245,37 @@ function failure(error: unknown) {
   );
 }
 
+function navigate(allowed: readonly (readonly [keyof typeof paths, string, ...unknown[]])[]) {
+  const shown = Array.from(sections.querySelectorAll('a'), (item) => item.dataset.page);
+  if (shown.join() === allowed.map(([name]) => name).join()) return;
+  sections.replaceChildren(
+    marker,
+    ...allowed.map(([name, label]) => {
+      const anchor = link(label, '#' + name, 'nav-item');
+      anchor.prepend(icon(paths[name]));
+      anchor.dataset.page = name;
+      return anchor;
+    }),
+  );
+}
+
+// The new page is marked at once. Its data can take a moment.
+function markPage(active: string) {
+  for (const item of sections.querySelectorAll('a')) {
+    if (item.dataset.page !== active) item.removeAttribute('aria-current');
+    else {
+      item.setAttribute('aria-current', 'page');
+      marker.style.transform = 'translateY(' + item.offsetTop + 'px)';
+    }
+  }
+}
+
 async function render() {
   const user = current;
   if (!user) return;
   const request = ++revision;
+  const requested = location.hash.slice(1);
+  if (sections.querySelector('[data-page="' + CSS.escape(requested) + '"]')) markPage(requested);
   main.setAttribute('aria-busy', 'true');
   main.inert = true;
   try {
@@ -276,18 +305,8 @@ async function render() {
         (name !== 'audit' || manage) &&
         (name !== 'team' || user.role === 'owner'),
     );
-    const [active, title, build] =
-      allowed.find(([name]) => name === location.hash.slice(1)) ?? pages[0];
+    const [active, title, build] = allowed.find(([name]) => name === requested) ?? pages[0];
     document.title = title + ' | Refercent';
-    required('#sections').replaceChildren(
-      ...allowed.map(([name, label]) => {
-        const anchor = link(label, '#' + name, 'nav-item');
-        anchor.prepend(icon(name));
-        anchor.dataset.page = name;
-        if (active === name) anchor.setAttribute('aria-current', 'page');
-        return anchor;
-      }),
-    );
     const program = dropdown(
       'program',
       [['', 'All programs'], ...all.map((item) => [item.id, item.name] as const)],
@@ -302,6 +321,8 @@ async function render() {
     required('#switcher').replaceChildren(rowLabel(user.workspace_name), program);
     program.hidden =
       !all.length || ['programs', 'integrations', 'team', 'audit', 'billing'].includes(active);
+    navigate(allowed);
+    markPage(active);
     const page = await build(view);
     if (request !== revision) return;
     main.replaceChildren(page);
@@ -327,10 +348,15 @@ window.addEventListener('hashchange', () => {
 });
 
 captureTeamInvitation();
-showAuth();
+if (localStorage.getItem(returning)) {
+  start.hidden = true;
+  workspace.hidden = false;
+} else showAuth();
 void api<Identity>('/api/me')
   .then(enter)
   .catch((error) => {
+    // The form can already hold text, or the person can already be signed in.
+    if (start.hidden && !current) showAuth();
     if (!(error instanceof ApiError && error.status === 401))
       authError.textContent = message(error);
   });

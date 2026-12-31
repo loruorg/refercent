@@ -1,4 +1,5 @@
 ---
+import SoundToggle from '../components/SoundToggle.astro';
 import Layout from '../layouts/Layout.astro';
 import '../portal/style.css';
 ---
@@ -11,9 +12,10 @@ import '../portal/style.css';
   <main class="rc-portal" id="portal">
     <nav class="rc-row" aria-label="Partner account">
       <a href="/" class="rc-brand">
-        <img src="/mark.svg" alt="" width="32" height="32" />
+        <img src="/mark.svg" alt="" width="24" height="24" />
         Refercent
       </a>
+      <SoundToggle />
       <a href="/programs">Find programs</a>
       <span id="rc-account"></span>
     </nav>

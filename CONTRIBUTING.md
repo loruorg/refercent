@@ -32,7 +32,7 @@ From the repository root, run `./scripts/browser-test.sh` with Chromium installe
 
 For a running installation, run `node scripts/smoke.mjs SITE_ORIGIN API_ORIGIN`. Omit both arguments for the local Compose setup. The check reads the database status and verifies the browser sign-in policy without creating an account.
 
-If you change the logo geometry, run `node scripts/brand/build.mjs` from the repository root to rebuild the SVG files.
+If you change the logo geometry, install the site dependencies first. Then run `node scripts/brand/build.mjs` from the repository root to rebuild the logo and the coins.
 
 ## Submit a change
 

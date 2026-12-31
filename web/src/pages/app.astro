@@ -1,4 +1,5 @@
 ---
+import SoundToggle from '../components/SoundToggle.astro';
 import Layout from '../layouts/Layout.astro';
 import '../app/dashboard.css';
 ---
@@ -11,7 +12,7 @@ import '../app/dashboard.css';
   <div class="merchant">
     <div id="entry">
       <a href="/" class="wordmark">
-        <img src="/mark.svg" alt="" width="32" height="32" />
+        <img src="/mark.svg" alt="" width="24" height="24" />
         Refercent
       </a>
       <div class="auth">
@@ -43,15 +44,17 @@ import '../app/dashboard.css';
               Sign in
             </button>
           </form>
-          <a class="inline-link" id="auth-switch" href="/app?mode=signup">
-            Create an account
-          </a>
-          <button class="quiet" id="recover" type="button">
-            Use recovery code
-          </button>
+          <nav aria-label="Account options">
+            <a class="inline-link" id="auth-switch" href="/app?mode=signup">
+              Create an account
+            </a>
+            <button class="text" id="recover" type="button">
+              Use recovery code
+            </button>
+          </nav>
         </main>
         <div class="auth-art" aria-hidden="true">
-          <img width="340" height="340" src="/mark.svg" alt="" />
+          <img width="600" height="480" src="/hero.svg" alt="" />
         </div>
       </div>
       <footer class="actions">
@@ -65,7 +68,7 @@ import '../app/dashboard.css';
       </a>
       <header class="toolbar">
         <a href="/" class="wordmark">
-          <img src="/mark.svg" alt="" width="32" height="32" />
+          <img src="/mark.svg" alt="" width="24" height="24" />
           Refercent
         </a>
         <div class="actions">
@@ -78,6 +81,7 @@ import '../app/dashboard.css';
           >
             Menu
           </button>
+          <SoundToggle />
           <button type="button" id="account" class="quiet">
             Account
           </button>

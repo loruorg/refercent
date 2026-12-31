@@ -46,7 +46,7 @@ test('A merchant can review a sale, pay a commission and record a refund', async
   await navigate(page, 'Sales');
   await page.getByRole('button', { name: 'Record sale' }).click();
   await dialog.getByLabel('Order ID').fill(key);
-  await dialog.getByLabel('Sale amount').fill('10000');
+  await dialog.getByLabel('Sale amount').fill('100.00');
   await dialog.getByLabel('Code or ID').fill(key);
   await submit('Record sale');
   await page.getByRole('button', { name: key, exact: true }).click();
@@ -57,7 +57,7 @@ test('A merchant can review a sale, pay a commission and record a refund', async
   await expect(page.getByRole('table')).toContainText('$12.50');
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await submit('Approve');
-  await expect(page.getByRole('table')).toContainText('approved');
+  await expect(page.getByRole('table')).toContainText('Approved');
 
   await navigate(page, 'Payouts');
   await page.getByRole('button', { name: 'Record payout' }).click();
@@ -79,7 +79,7 @@ test('A merchant can review a sale, pay a commission and record a refund', async
   await navigate(page, 'Sales');
   await page.getByRole('button', { name: key, exact: true }).click();
   await dialog.getByRole('button', { name: 'Record refund' }).click();
-  await dialog.last().getByLabel('Total refunded').fill('2000');
+  await dialog.last().getByLabel('Total refunded').fill('20');
   await submit('Record refund');
   await navigate(page, 'Payouts');
   await expect(page.getByRole('table', { name: 'Balances' })).toContainText('-$2.50');

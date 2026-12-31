@@ -2,6 +2,7 @@ import { api } from '../lib/api';
 import { grid } from './grid';
 import { filtered, type View, type Partner } from './model';
 import { programForm } from './programs';
+import { play } from '../lib/sound';
 import {
   blank,
   button,
@@ -82,7 +83,7 @@ function setup(view: View) {
             ? link('Choose a plan', '#billing', 'primary')
             : button('Create program', () => programForm(view), 'primary'),
       ),
-      Object.assign(el('img', ''), { src: '/mark.svg', alt: '', width: 160, height: 160 }),
+      Object.assign(el('img', ''), { src: '/coins/gold.webp', alt: '', width: 380, height: 370 }),
     ),
     el(
       'div',
@@ -119,7 +120,7 @@ function chart(report: Report) {
   const options = el('div', 'metrics');
   const graph = el('div', 'plot');
   const day = el('output', '');
-  const range = el('input', '');
+  const range = el('input', 'range');
   range.type = 'range';
   range.min = '0';
   range.max = String(report.daily.length - 1);
@@ -138,6 +139,9 @@ function chart(report: Report) {
   const control = el('div', 'plot-control', graph, range);
   const detail = el('div', 'compact', day, control, axis);
   const nav = new Map<keyof Metrics, HTMLButtonElement>();
+  // The bars stay in place between metrics, so each day grows or shrinks to its new value.
+  const bars = report.daily.map(() => el('span', ''));
+  graph.append(...bars.map((bar) => el('div', 'column', bar)));
   const formatDay = (index: number) => {
     const date = report.daily[index]?.day;
     return date ? stamp(date.slice(0, 10) + 'T12:00:00') : '';
@@ -151,17 +155,13 @@ function chart(report: Report) {
     }
     const max = Math.max(...data.map((row) => row[key]), 1);
     const min = Math.min(...data.map((row) => row[key]), 0);
-    const bars = data.map((row, index) => {
-      const column = el('div', 'column');
-      const band = el('span', '');
+    const inset = (from: number, to: number) => (100 * (to - from)) / (max - min) + '%';
+    for (const [index, row] of data.entries()) {
       const value = row[key];
-      band.style.height = (100 * Math.abs(value)) / (max - min) + '%';
-      band.style.bottom = (100 * (Math.min(0, value) - min)) / (max - min) + '%';
-      column.append(band);
-      column.dataset.day = String(index);
-      return column;
-    });
-    graph.replaceChildren(...bars);
+      const [top, bottom] = [Math.max(value, 0), Math.min(value, 0)];
+      bars[index].style.clipPath =
+        'inset(' + inset(top, max) + ' 0 ' + inset(min, bottom) + ' 0 round 0.2rem)';
+    }
     const first = formatDay(0);
     const last = formatDay(data.length - 1);
     axis.replaceChildren(el('small', '', first), first !== last ? el('small', '', last) : '');
@@ -173,13 +173,21 @@ function chart(report: Report) {
         formatDay(index) + ' · ' + series[key] + ' ' + metric(report, key, current[key]);
       day.textContent = label;
       range.setAttribute('aria-valuetext', label);
-      for (const bar of bars) bar.classList.toggle('chosen', bar.dataset.day === range.value);
+      for (const [day, bar] of bars.entries())
+        bar.parentElement!.classList.toggle('chosen', day === index);
     };
     range.dispatchEvent(new Event('input'));
     values.replaceChildren(detail);
   }
   for (const key of Object.keys(series) as (keyof Metrics)[]) {
-    const item = button(series[key], () => show(key), 'metric');
+    const item = button(
+      series[key],
+      () => {
+        if (item.getAttribute('aria-pressed') === 'false') play('tap');
+        show(key);
+      },
+      'metric',
+    );
     item.append(el('span', '', metric(report, key, report.totals[key])));
     nav.set(key, item);
     options.append(item);
@@ -307,21 +315,19 @@ export async function overview(view: View) {
   });
   await load();
   const pending = active.filter((item) => item.status === 'pending').length;
+  const untracked = !connectors.some((row) => row.connected);
   return el(
     'div',
     'screen',
     heading('Overview', !!active.length && partner, unit, period),
     view.manage &&
-      !connectors.some((row) => row.connected) &&
+      (untracked || pending > 0) &&
       el(
         'div',
-        'spread',
-        hint('Connect a payment service to track sales automatically.'),
-        link('Set up tracking', '#integrations'),
+        'nudge',
+        untracked && link('Connect a payment service to track sales', '#integrations'),
+        pending > 0 && link('Review partner applications (' + pending + ')', '#partners'),
       ),
-    view.manage &&
-      pending > 0 &&
-      link('Review partner applications (' + pending + ')', '#partners'),
     content,
   );
 }
@@ -349,6 +355,7 @@ function recordLead(view: View, click?: string) {
       });
       await view.refresh();
     },
+    { done: 'Lead recorded.' },
   );
 }
 

@@ -2,7 +2,16 @@ import { api, apiBase } from '../lib/api';
 import type { View } from './model';
 import { filtered, programName } from './model';
 import { type Column, grid } from './grid';
-import { amountField, percent } from './programs';
+import {
+  click,
+  eligiblePayments,
+  entryAction,
+  provider,
+  reason,
+  source,
+  type Attribution,
+} from './explain';
+import { percent } from './programs';
 import {
   blank,
   button,
@@ -10,14 +19,16 @@ import {
   edit,
   el,
   entry,
+  facts,
   field,
   heading,
   hint,
   link,
-  minorUnits,
   modal,
   money,
+  moneyField,
   notify,
+  readMoney,
   rowLabel,
   section,
   stamp,
@@ -40,22 +51,7 @@ interface Order {
   created_at: string;
   hold_until: string;
   dispute: 'open' | 'won' | 'lost' | null;
-  attribution: {
-    source: string;
-    sub_id: string | null;
-    reason: string;
-    click_id: string | null;
-    candidates: { click_id: string; code: string; created_at: string; reason: string }[];
-    rule: {
-      commission_bps: number;
-      qualifying_sales?: number | null;
-      tier_sales?: number | null;
-      flat_amount: number;
-      hold_days: number;
-      min_order: number;
-      recurrence_months: number | null;
-    };
-  };
+  attribution: Attribution;
 }
 
 interface Details extends Order {
@@ -90,24 +86,21 @@ interface Payment {
 }
 
 function recordSale(view: View) {
+  const currency = field('Currency', 'currency', {
+    minLength: 3,
+    maxLength: 3,
+    pattern: '[a-zA-Z]{3}',
+    value: view.selected?.currency ?? 'USD',
+  });
+  const code = currency.querySelector('input')!;
+  const total = moneyField('Sale amount', 'amount', code.value);
+  code.addEventListener('input', () => total.setCurrency(code.value));
   edit(
     'Record sale',
     [
-      hint(
-        'Use this form for a sale outside Stripe and Turmite. Enter the amount in the smallest currency unit.',
-      ),
+      hint('Use this form for a sale outside Stripe and Turmite.'),
       field('Order ID', 'order_id'),
-      el(
-        'div',
-        'pair',
-        amountField('Sale amount', 'amount'),
-        field('Currency', 'currency', {
-          minLength: 3,
-          maxLength: 3,
-          pattern: '[a-zA-Z]{3}',
-          value: view.selected?.currency ?? 'USD',
-        }),
-      ),
+      el('div', 'pair', total.node, currency),
       el(
         'div',
         'pair',
@@ -133,10 +126,11 @@ function recordSale(view: View) {
     ],
     'Record sale',
     async (data) => {
+      const unit = entry(data, 'currency').toUpperCase();
       const result = await api<{ status: string }>('/api/conversions', 'POST', {
         order_id: entry(data, 'order_id'),
-        amount: minorUnits(entry(data, 'amount'), 0),
-        currency: entry(data, 'currency').toUpperCase(),
+        amount: readMoney(data, 'amount', unit),
+        currency: unit,
         customer_id: entry(data, 'customer_id') || undefined,
         email: entry(data, 'email') || undefined,
         [entry(data, 'match')]: entry(data, 'referral'),
@@ -173,6 +167,10 @@ function review(
           details?.close();
           await view.refresh();
         },
+        {
+          danger: decision === 'reject',
+          done: decision === 'approve' ? 'Commission approved.' : 'Commission rejected.',
+        },
       );
     },
     decision === 'approve' ? 'primary' : 'quiet',
@@ -190,6 +188,7 @@ function reviewActions(view: View, sale: Order, details?: HTMLDialogElement) {
 }
 
 function refund(view: View, sale: Order, details: HTMLDialogElement) {
+  const total = moneyField('Total refunded', 'refunded', sale.currency);
   edit(
     'Record refund',
     [
@@ -199,74 +198,71 @@ function refund(view: View, sale: Order, details: HTMLDialogElement) {
           money(sale.refunded, sale.currency) +
           '. Include that amount in the new total.',
       ),
-      amountField('Total refunded in minor units', 'refunded', sale.amount),
+      total.node,
       hint('This updates the commission. Send the money to the customer separately.'),
     ],
     'Record refund',
     async (data) => {
-      const refunded = minorUnits(entry(data, 'refunded'), 0);
+      const refunded = readMoney(data, 'refunded', sale.currency);
       if (refunded <= sale.refunded || refunded > sale.amount)
         throw new Error('Use a higher total up to the original sale amount.');
       await api('/api/conversions/' + sale.id + '/refund', 'POST', { refunded });
       details.close();
       await view.refresh();
     },
+    { done: 'Refund recorded.' },
   );
 }
 
 async function inspect(view: View, order: Order) {
   const sale = await api<Details>('/api/conversions/' + order.id);
   const evidence = sale.attribution;
-  const rate = evidence.rule;
+  const rule = evidence.rule;
+  const { currency } = sale;
   const details = modal(
     'Sale details',
-    rowLabel(sale.order_id, sale.provider + ' · ' + stamp(sale.created_at, true)),
+    rowLabel(sale.order_id, provider(sale.provider) + ' · ' + stamp(sale.created_at, true)),
     el(
       'div',
-      'pair',
-      rowLabel(sale.name, programName(view, sale.program_id)),
-      rowLabel(
-        money(sale.amount, sale.currency),
-        'Refunded ' + money(sale.refunded, sale.currency),
-      ),
+      'compact',
+      el('p', 'amount', money(sale.commission, currency)),
+      hint(reason(evidence, sale.amount, currency)),
+      sale.refunded > 0 && hint('Refunds have reduced this commission.'),
+    ),
+    facts(
+      ['Partner', sale.name],
+      ['Program', programName(view, sale.program_id)],
+      ['Sale', money(sale.amount, currency)],
+      ['Refunded', sale.refunded > 0 && money(sale.refunded, currency)],
+      ['Status', status(sale.dispute === 'open' ? 'disputed' : sale.status)],
+      ['Hold ends', stamp(sale.hold_until, true)],
     ),
     section(
       'Attribution',
-      rowLabel(evidence.source, evidence.reason),
-      evidence.click_id && rowLabel('Click ID', evidence.click_id),
-      evidence.sub_id && rowLabel('Channel', evidence.sub_id),
-      ...evidence.candidates.map((item) =>
-        el('div', 'spread', rowLabel(item.code, stamp(item.created_at, true)), status(item.reason)),
+      facts(
+        ['Credited by', source(evidence.source)],
+        ['Channel', evidence.sub_id],
+        ['Click ID', evidence.click_id],
+        ...evidence.candidates.map(
+          (item) =>
+            [
+              'Click from ' + item.code,
+              click(item.reason) + ', ' + stamp(item.created_at, true),
+            ] as [string, string],
+        ),
       ),
     ),
     section(
-      'Commission',
-      el(
-        'div',
-        'spread',
-        rowLabel(
-          money(sale.commission, sale.currency),
-          'Hold ends ' + stamp(sale.hold_until, true),
-        ),
-        status(sale.status),
+      'Program rules',
+      facts(
+        [
+          'Rate',
+          rule.flat_amount ? money(rule.flat_amount, currency) : percent(rule.commission_bps),
+        ],
+        ['Earlier qualifying sales', rule.qualifying_sales?.toLocaleString('en-US')],
+        ['Eligible payments', eligiblePayments(rule)],
+        ['Minimum sale', rule.min_order > 0 && money(rule.min_order, currency)],
       ),
-      sale.dispute && hint('Dispute status is ' + sale.dispute + '.'),
-      rowLabel(
-        'Rate',
-        rate.flat_amount ? money(rate.flat_amount, sale.currency) : percent(rate.commission_bps),
-      ),
-      rate.qualifying_sales != null &&
-        rowLabel('Prior qualifying sales', String(rate.qualifying_sales)),
-      rate.tier_sales != null && rowLabel('Tier threshold', String(rate.tier_sales)),
-      rowLabel(
-        'Eligible payments',
-        rate.recurrence_months === null
-          ? 'All payments'
-          : rate.recurrence_months === 0
-            ? 'First payment'
-            : 'First ' + rate.recurrence_months + ' months',
-      ),
-      !!rate.min_order && rowLabel('Minimum sale', money(rate.min_order, sale.currency)),
     ),
     section(
       'History',
@@ -275,10 +271,10 @@ async function inspect(view: View, order: Order) {
           'div',
           'spread',
           rowLabel(
-            item.action.replaceAll('_', ' '),
+            entryAction(item.action),
             stamp(item.created_at, true) + (item.payout_id ? ' · ' + item.payout_id : ''),
           ),
-          money(item.delta, sale.currency),
+          item.delta !== 0 && el('span', 'figures', money(item.delta, currency)),
         ),
       ),
     ),
@@ -304,8 +300,8 @@ function amount<T extends { currency: string }>(
 }
 
 async function orders(view: View, mode: 'conversions' | 'commissions') {
-  const source = filtered(view, mode);
-  const rows = await api<Order[]>(source);
+  const path = filtered(view, mode);
+  const rows = await api<Order[]>(path);
   const sales = mode === 'conversions';
   const title = sales ? 'Sales' : 'Commissions';
   const columns: Column<Order>[] = [
@@ -324,7 +320,7 @@ async function orders(view: View, mode: 'conversions' | 'commissions') {
   ];
   if (sales) {
     columns.push(
-      { title: 'Source', value: (item) => item.provider },
+      { title: 'Source', value: (item) => provider(item.provider) },
       amount('Sale', (item) => item.amount),
       amount('Refunded', (item) => item.refunded),
     );
@@ -383,7 +379,7 @@ async function orders(view: View, mode: 'conversions' | 'commissions') {
         link(sales ? 'Integrations' : 'View sales', sales ? '#integrations' : '#conversions'),
       ),
       (item) => (item.dispute === 'open' ? 'disputed' : item.status),
-      source,
+      path,
     ),
   );
 }
@@ -419,6 +415,7 @@ function recordPayout(view: View, row: Balance) {
         result.status === 'duplicate'
           ? 'This payment reference is already in the ledger.'
           : 'Payout recorded.',
+        'coin',
       );
     },
   );

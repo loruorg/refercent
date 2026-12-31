@@ -1,12 +1,15 @@
 ---
 import '../styles/global.css';
+import SoundToggle from '../components/SoundToggle.astro';
+import { services, vendors } from '../facts/competitors';
 import { plans } from '../facts/plans';
 interface Props {
   title: string;
   description: string;
   app?: boolean;
+  sounds?: boolean;
 }
-const { title, description, app = false } = Astro.props;
+const { title, description, app = false, sounds = false } = Astro.props;
 const site = Astro.site!;
 const hosted = site.hostname === 'refercent.com';
 const path = Astro.url.pathname.replace(/(?:\/index)?\.html$/, '').replace(/\/$/, '') || '/';
@@ -17,17 +20,37 @@ const links = [
   ['Programs', '/programs'],
   ['Pricing', '/pricing'],
   ['Docs', '/docs'],
+  ['Compare', '/best-affiliate-software'],
   ['GitHub', source],
-  ...(hosted ? [['Blog', 'https://blog.refercent.com']] : []),
 ];
 const footer = [
-  ...links,
-  ['LLMs', '/llms.txt'],
-  ['Partner portal', '/partners'],
-  ['Compare', '/best-affiliate-software'],
-  ['About', '/about'],
-  ['Terms', '/terms'],
-  ['Privacy', '/privacy'],
+  {
+    title: 'Product',
+    links: [
+      ['Programs', '/programs'],
+      ['Pricing', '/pricing'],
+      ['Docs', '/docs'],
+      ['Partner portal', '/partners'],
+      ['GitHub', source],
+    ],
+  },
+  {
+    title: 'Compare',
+    links: [
+      ['All services', '/best-affiliate-software'],
+      ...vendors.map((id) => ['vs ' + services[id].name, '/vs/' + id]),
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      ['About', '/about'],
+      ...(hosted ? [['Blog', 'https://blog.refercent.com']] : []),
+      ['Terms', '/terms'],
+      ['Privacy', '/privacy'],
+      ['LLMs', '/llms.txt'],
+    ],
+  },
 ];
 const org = new URL('/#organization', site).href;
 const home = new URL('/#site', site).href;
@@ -131,39 +154,50 @@ const graph = [
     {!app && (
       <header class="topbar">
         <a class="site-brand" href="/">
-          <img src="/mark.svg" width="34" height="34" alt="" />
+          <img src="/mark.svg" width="26" height="26" alt="" />
           Refercent
         </a>
         <nav class="site-nav" aria-label="Main">
           {links.map(([label, href]) => (
-            <a href={href}>{label}</a>
+            <a href={href} aria-current={href === path ? 'page' : undefined}>
+              {label}
+            </a>
           ))}
         </nav>
-        <details class="mobile-nav">
-          <summary>Menu</summary>
-          <nav aria-label="Mobile">
-            {links.map(([label, href]) => (
-              <a href={href}>{label}</a>
-            ))}
-          </nav>
-        </details>
-        <a class="button" href="/app">
-          Sign in
-        </a>
+        <div class="site-actions">
+          {sounds && <SoundToggle />}
+          <a class="button secondary" href="/app">
+            Sign in
+          </a>
+          <a class="button wide" href="/app?mode=signup">
+            Create a program
+          </a>
+          <details class="mobile-nav">
+            <summary>Menu</summary>
+            <nav aria-label="Mobile">
+              {links.map(([label, href]) => (
+                <a href={href}>{label}</a>
+              ))}
+            </nav>
+          </details>
+        </div>
       </header>
     )}
     <slot />
     {!app && (
       <footer class="site-footer">
         <a class="site-brand" href="/">
-          <img src="/mark.svg" width="30" height="30" alt="" />
+          <img src="/mark.svg" width="24" height="24" alt="" />
           Refercent
         </a>
-        <nav class="footer-nav" aria-label="Footer">
-          {footer.map(([label, href]) => (
-            <a href={href}>{label}</a>
-          ))}
-        </nav>
+        {footer.map((group) => (
+          <nav aria-label={group.title}>
+            <h2>{group.title}</h2>
+            {group.links.map(([label, href]) => (
+              <a href={href}>{label}</a>
+            ))}
+          </nav>
+        ))}
       </footer>
     )}
   </body>

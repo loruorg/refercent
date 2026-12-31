@@ -1,5 +1,5 @@
 import { api } from '../lib/api';
-import { button, dropdown, el } from './ui';
+import { button, dropdown, el, words } from './ui';
 
 type Cell = string | number | boolean | null | undefined;
 export interface Column<T> {
@@ -48,7 +48,7 @@ export function grid<T>(
   const statuses = filter ? Array.from(new Set(rows.map(filter))).sort() : [];
   const select = dropdown('status', [
     ['', 'All statuses'],
-    ...statuses.map((value) => [value, value] as const),
+    ...statuses.map((value) => [value, words(value)] as const),
   ]);
   select.setAttribute('aria-label', 'Filter by status');
   const mobileSort = dropdown('sort', [['', 'Sort by']]);
@@ -62,6 +62,9 @@ export function grid<T>(
   table.setAttribute('aria-label', title);
   table.append(el('thead', '', headers), body);
   const pageSize = 25;
+  // A table this short needs no search or sort.
+  const few = 8;
+  const filters = el('div', 'filters', search, select, mobileSort);
   let page = 0;
   let order: Column<T> | undefined;
   let direction = 1;
@@ -85,7 +88,7 @@ export function grid<T>(
     if (filter) {
       const known = new Set(Array.from(select.options, (option) => option.value));
       for (const value of new Set(extra.map(filter)))
-        if (!known.has(value)) select.add(new Option(value, value));
+        if (!known.has(value)) select.add(new Option(words(value), value));
       select.hidden = select.options.length <= 2;
     }
     update();
@@ -148,20 +151,24 @@ export function grid<T>(
         ),
       ),
     );
-    count.textContent = filtered.length
-      ? start +
-        1 +
-        ' to ' +
-        (start + visible.length) +
-        ' of ' +
-        filtered.length +
-        (more.hidden ? '' : ' loaded')
-      : 'No matches';
+    const complete = more.hidden && filtered.length === rows.length;
+    count.textContent = !filtered.length
+      ? 'No matches'
+      : complete && paging.hidden
+        ? ''
+        : start +
+          1 +
+          ' to ' +
+          (start + visible.length) +
+          ' of ' +
+          filtered.length +
+          (more.hidden ? '' : ' loaded');
     csv.disabled = !filtered.length;
     csv.textContent = more.hidden ? 'Export CSV' : 'Export loaded rows';
   }
   function update() {
     page = 0;
+    filters.hidden = rows.length <= few && select.hidden;
     const text = search.value.trim().toLowerCase();
     filtered = rows.filter(
       (row) =>
@@ -195,11 +202,5 @@ export function grid<T>(
   area.tabIndex = 0;
   area.setAttribute('role', 'region');
   area.setAttribute('aria-label', title);
-  return el(
-    'div',
-    'grid-view',
-    el('div', 'filters', search, select, mobileSort, csv),
-    area,
-    el('div', 'spread', count, more, paging),
-  );
+  return el('div', 'grid-view', filters, area, el('div', 'actions foot', count, more, paging, csv));
 }

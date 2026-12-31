@@ -1,5 +1,7 @@
 import { el, link, message, required } from '../app/ui';
 import { api } from '../lib/api';
+import { segments } from '../lib/segments';
+import { play } from '../lib/sound';
 import { account, action, externalLink, feedback, signIn, terms } from './shared';
 import type { Membership } from './shared';
 import { linkBuilder, resources } from './links';
@@ -26,6 +28,7 @@ function acceptInvitation(token: string, email: string) {
       } catch (error) {
         note.textContent = message(error);
         accept.disabled = false;
+        play('error');
       }
     },
     'button',
@@ -49,7 +52,7 @@ function acceptInvitation(token: string, email: string) {
 function workspace(report: Report) {
   const { partner } = report;
   const ready = partner.active && partner.status === 'approved';
-  const tabs = el('nav', 'rc-tabs');
+  const tabs = el('nav', 'rc-tabs segments');
   tabs.setAttribute('aria-label', 'Partner reports');
   const body = el('div', 'rc-sections');
   const options: [string, () => HTMLElement[]][] = [
@@ -77,18 +80,23 @@ function workspace(report: Report) {
   ];
   if (report.creatives.length) options.push(['Resources', () => [resources(report.creatives)]]);
   for (const [name, render] of options) {
+    const open = () => {
+      tabs.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      tab.setAttribute('aria-current', 'page');
+      body.replaceChildren(...render());
+    };
     const tab = action(
       name,
       () => {
-        tabs.querySelector('[aria-current]')?.removeAttribute('aria-current');
-        tab.setAttribute('aria-current', 'page');
-        body.replaceChildren(...render());
+        play('tap');
+        open();
       },
-      'rc-action',
+      '',
     );
     tabs.append(tab);
-    if (name === 'Overview') tab.click();
+    if (name === 'Overview') open();
   }
+  segments(tabs);
   const status = {
     approved: 'This program is paused. Referral links are inactive.',
     pending: 'The program owner is reviewing your application.',

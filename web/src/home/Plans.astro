@@ -1,0 +1,79 @@
+---
+import { plans } from '../facts/plans';
+
+interface Props {
+  level?: 'h2' | 'h3';
+}
+const { level: Title = 'h2' } = Astro.props;
+---
+
+<div class="plans">
+  <article>
+    <Title>Self-hosted</Title>
+    <p class="amount">
+      <strong class="figures">$0</strong> license fee
+    </p>
+    <p>No limit on programs. Runs on your server with Docker Compose and PostgreSQL.</p>
+    <a class="button secondary" href="https://github.com/loruorg/refercent#self-host-refercent">
+      Read the install guide
+    </a>
+  </article>
+  {plans.map((plan) => (
+    <article>
+      <Title>{plan.name}</Title>
+      <p class="amount">
+        <strong class="figures">${plan.price}</strong> per month
+      </p>
+      <p>
+        {plan.programs} active {plan.programs === 1 ? 'program' : 'programs'}. No limit on partners
+        or sales.
+      </p>
+      <a class="button" href={'/app?mode=signup&plan=' + plan.id + '#billing'}>
+        Choose {plan.name}
+      </a>
+    </article>
+  ))}
+</div>
+<style>
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  article {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 0.5rem;
+    padding: 1.35rem;
+    border-radius: var(--frame);
+    background: var(--surface);
+    text-align: left;
+  }
+  h2,
+  h3 {
+    font-size: 1.0625rem;
+  }
+  p {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  strong {
+    color: var(--text);
+    font-size: 2.125rem;
+    font-weight: 640;
+    line-height: 1.2;
+  }
+  .button {
+    margin-top: 0.85rem;
+  }
+  @media (max-width: 960px) {
+    .plans {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .plans {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

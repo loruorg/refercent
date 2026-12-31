@@ -1,5 +1,6 @@
 import { el, link } from '../app/ui';
 import { apiBase } from '../lib/api';
+import { play } from '../lib/sound';
 import { action, externalLink, feedback } from './shared';
 import type { PartnerTerms } from './shared';
 
@@ -50,6 +51,7 @@ export function linkBuilder(partner: PartnerTerms) {
       try {
         await navigator.clipboard.writeText(ref.value);
         status.textContent = 'Link copied.';
+        play('copy');
       } catch {
         ref.focus();
         ref.select();
@@ -74,6 +76,7 @@ export function linkBuilder(partner: PartnerTerms) {
       save.download = 'referral-' + partner.code + '.png';
       qr.replaceChildren(code, save);
       status.textContent = '';
+      play('open');
     } catch {
       status.textContent = 'The QR code could not load. Shorten the link or try again.';
     }

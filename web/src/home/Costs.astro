@@ -1,0 +1,161 @@
+---
+import { highestCost, monthlyCost, range, services } from '../facts/costs';
+
+const usd = (value: number) =>
+  value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+---
+
+<div class="costs">
+  <div class="volume" data-no-copy>
+    <label for="volume">Partner sales per month</label>
+    <output id="volume-value" class="figures" for="volume">
+      {usd(range.start)}
+    </output>
+    <input
+      class="range"
+      type="range"
+      id="volume"
+      min={range.min}
+      max={range.max}
+      step={range.step}
+      value={range.start}
+      style={`--fill: ${((range.start - range.min) / (range.max - range.min)) * 100}%`}
+    />
+  </div>
+  <table>
+    <caption>
+      Monthly cost at<span id="volume-text">{usd(range.start)}</span>in partner sales
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Service</th>
+        <th scope="col">Monthly cost</th>
+      </tr>
+    </thead>
+    <tbody>
+      {services.map((service) => {
+        const cost = monthlyCost(service, range.start);
+        return (
+          <tr data-service={service.id}>
+            <th scope="row">
+              {service.id === 'refercent' ? (
+                service.name
+              ) : (
+                <a href={'/vs/' + service.id}>{service.name}</a>
+              )}
+            </th>
+            <td>
+              <span class="track" aria-hidden="true">
+                <span class="bar" style={`transform: scaleX(${(cost ?? 0) / highestCost})`} />
+              </span>
+              <span class="cost figures">{cost === null ? 'Ask for a quote' : usd(cost)}</span>
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+  <p>
+    Refercent is the hosted Starter plan with one program. Commissions are 20% of sales, and prices
+    are for monthly billing before tax. The Tolt and Dub totals include their payout fees, and both
+    services send the payouts. With Refercent, you send the money yourself.{' '}
+    <a href="/best-affiliate-software">See the plans and sources</a>
+  </p>
+</div>
+<script>
+  import './costs';
+</script>
+<style>
+  .costs {
+    display: grid;
+    gap: 1.25rem;
+    padding: clamp(1.25rem, 3.5vw, 2.5rem);
+    border-radius: var(--frame);
+    background: var(--surface);
+  }
+  .volume {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.35rem 1rem;
+    align-items: baseline;
+    max-width: 26rem;
+  }
+  .volume label {
+    font-size: 0.875rem;
+    font-weight: 550;
+  }
+  .volume output {
+    font-size: 1.125rem;
+    font-weight: 620;
+  }
+  .volume input {
+    grid-column: 1 / -1;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    text-align: left;
+  }
+  caption,
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  th,
+  td {
+    height: 2.25rem;
+    padding: 0;
+  }
+  th {
+    width: 8.5rem;
+    font-weight: 500;
+  }
+  th a {
+    color: inherit;
+    text-decoration-color: var(--line);
+  }
+  [data-service='refercent'] :is(th, .cost) {
+    font-weight: 660;
+  }
+  td {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .track {
+    flex: 1;
+    height: 0.875rem;
+  }
+  .bar {
+    display: block;
+    height: 100%;
+    border-radius: 0 0.25rem 0.25rem 0;
+    background: color-mix(in srgb, var(--muted) 55%, var(--surface));
+    transform-origin: left;
+    transition: transform var(--steady) var(--ease-out);
+  }
+  [data-service='refercent'] .bar {
+    background: var(--accent);
+  }
+  .cost {
+    width: 7rem;
+    text-align: right;
+  }
+  .costs p {
+    max-width: 44rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  @media (max-width: 560px) {
+    th {
+      width: 6.5rem;
+    }
+    .cost {
+      width: 6.5rem;
+    }
+  }
+</style>

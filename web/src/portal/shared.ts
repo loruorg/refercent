@@ -29,6 +29,11 @@ export function rate(program: Terms) {
   return percent(program.commission_bps);
 }
 
+export function rateRange(program: Terms) {
+  const top = program.tiers?.at(-1);
+  return rate(program) + (top ? ' to ' + percent(top.commission_bps) : '');
+}
+
 export function duration(program: Terms) {
   const n = program.recurrence_months;
   if (n === 0) return 'First payment only';

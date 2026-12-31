@@ -1,0 +1,11 @@
+<button type="button" class="sound" aria-label="Interface sounds" aria-pressed="true">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"></path>
+    <path class="on" d="M15.5 9.5a3.6 3.6 0 0 1 0 5m2.5-7.5a7.2 7.2 0 0 1 0 10"></path>
+    <path class="off" d="m16 9.5 5 5m0-5-5 5"></path>
+  </svg>
+</button>
+<script>
+  import { bindSoundToggles } from '../lib/sound';
+  bindSoundToggles();
+</script>

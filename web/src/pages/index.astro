@@ -1,247 +1,214 @@
 ---
+import Costs from '../home/Costs.astro';
+import Demos from '../home/Demos.astro';
+import Plans from '../home/Plans.astro';
+import SplitCoin from '../home/SplitCoin.astro';
 import Layout from '../layouts/Layout.astro';
-import { plans } from '../facts/plans';
+
+const questions = [
+  [
+    'Does Refercent pay my partners?',
+    'No. It works out what you owe and exports the balances as CSV, with a separate format for PayPal. You send the money and record the payment reference.',
+  ],
+  [
+    'Do hosted plans limit partners or sales?',
+    'No. The plans differ in the number of active programs. Refercent takes no share of your sales.',
+  ],
+  [
+    'Is the self-hosted version different?',
+    'It is the same code. On your own server there is no program limit and no subscription.',
+  ],
+  [
+    'Can I bring partners from another service?',
+    'Yes. Import names, emails, codes and coupons from a CSV file. Old referral links keep working only if you can redirect them.',
+  ],
+  [
+    'Which payment services does it support?',
+    'Stripe and Turmite send sales and refunds by webhook. For other checkouts, send each sale to the API from your server.',
+  ],
+];
 ---
 
 <Layout
   title="Open source affiliate software for Stripe and Turmite | Refercent"
   description="Track affiliate links, match sales to partners and calculate commissions from Stripe and Turmite payments. Run Refercent on your server or use the hosted service."
+  sounds
 >
   <main class="container">
     <section class="hero">
-      <div>
-        <h1>Run your own affiliate program.</h1>
-        <p>
-          Give partners a link. Refercent tracks their sales through Stripe and Turmite and shows
-          how much you owe each partner.
-        </p>
-        <div class="actions-row">
-          <a class="button" href="/app?mode=signup">
-            Create a program <span aria-hidden="true">→</span>
-          </a>
-          <a
-            class="button secondary"
-            href="https://github.com/loruorg/refercent#self-host-refercent"
-          >
-            Self-host
-          </a>
-        </div>
+      <img class="float gold" src="/coins/gold.webp" width="380" height="370" alt="" />
+      <img class="float silver" src="/coins/silver.webp" width="380" height="370" alt="" />
+      <h1>Open source affiliate software</h1>
+      <p>
+        Give partners a link. Refercent matches their Stripe and Turmite sales, works out each
+        commission and takes no share of your revenue.
+      </p>
+      <div class="actions-row">
+        <a class="button" href="/app?mode=signup">
+          Create a program
+        </a>
+        <a class="button secondary" href="https://github.com/loruorg/refercent#self-host-refercent">
+          Host it yourself
+        </a>
       </div>
-      <img
-        class="art"
-        src="/hero.svg"
-        width="600"
-        height="480"
-        fetchpriority="high"
-        alt="Three linked coins with the Refercent mark."
-      />
     </section>
-    <section class="example">
-      <div class="copy">
-        <h2>How much does a referral earn?</h2>
-        <p>
-          Change the order amount or commission rate. Refunds reduce the commission, even after you
-          pay a partner.
-        </p>
+    <SplitCoin />
+    <section>
+      <header>
+        <h2>How each commission is worked out</h2>
         <a href="/docs">Connect your checkout</a>
-      </div>
-      <div class="calculator">
-        <label for="sale">
-          Order amount{' '}
-          <output id="amount" for="sale">
-            $200
-          </output>
-        </label>
-        <input type="range" id="sale" min="10" max="1000" step="10" value="200" />
-        <label for="rate">
-          Commission rate{' '}
-          <output id="percent" for="rate">
-            20%
-          </output>
-        </label>
-        <input type="range" id="rate" min="1" max="100" value="20" />
-        <div class="result">
-          Partner earns{' '}
-          <output id="commission" for="sale rate">
-            $40.00
-          </output>
-        </div>
-      </div>
+      </header>
+      <Demos />
     </section>
-    <section class="use">
-      <div>
-        <h2>Show partners the numbers.</h2>
-        <p>
-          Partners can build links for each channel, check sales and download payout statements from
-          their portal.
-        </p>
-        <a href="/programs">Browse programs</a>
-      </div>
-      <div>
-        <h2>Check each payout.</h2>
-        <p>
-          Open a sale to see which link or coupon earned the commission. Review refunds and export
-          the balance before you send money.
-        </p>
-        <a href="/docs#payouts">Read the payout guide</a>
-      </div>
+    <section>
+      <header>
+        <h2>What you pay when partners sell more</h2>
+      </header>
+      <Costs />
     </section>
-    <section class="hosting">
-      <div>
-        <h2>Where will you run Refercent?</h2>
-        <p>
-          Self-host with Docker or pay for hosting by the number of active programs. Refercent takes
-          no share of your sales.
-        </p>
+    <section>
+      <header>
+        <h2>Run it yourself or use our hosting</h2>
         <a href="/pricing">Compare hosting options</a>
-      </div>
-      <dl>
-        {plans.map(({ programs, price }) => (
-          <div>
-            <dt>
-              {programs} active {programs === 1 ? 'program' : 'programs'}
-            </dt>
-            <dd>
-              <strong>${price}</strong> / month
-            </dd>
-          </div>
+      </header>
+      <Plans level="h3" />
+    </section>
+    <section class="questions">
+      <h2>Questions</h2>
+      <div>
+        {questions.map(([question, answer]) => (
+          <details>
+            <summary>{question}</summary>
+            <p>{answer}</p>
+          </details>
         ))}
-      </dl>
+      </div>
     </section>
   </main>
 </Layout>
 <style>
-  .hero,
-  .example,
-  .hosting,
-  .use {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
-    gap: 4%;
-  }
   .hero {
-    padding-block: clamp(2rem, 5vw, 5rem) clamp(3rem, 7vw, 7rem);
+    position: relative;
+    display: grid;
+    justify-items: center;
+    margin-block: clamp(2.5rem, 6vw, 4.5rem) clamp(2rem, 4.5vw, 3.25rem);
+    text-align: center;
   }
   .hero h1 {
-    font-size: clamp(3rem, 5.05vw, 4.65rem);
-    line-height: 1.01;
-    font-weight: 725;
-    max-width: 15ch;
+    max-width: 16ch;
+    font-size: clamp(2.4rem, 5.4vw, 3.75rem);
+    line-height: 1.03;
   }
-  .art {
-    width: 100%;
+  .hero p {
+    max-width: 34rem;
+    margin-block: 1rem 1.5rem;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.5vw, 1.125rem);
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+  .hero .actions-row {
+    justify-content: center;
+  }
+  .float {
+    position: absolute;
+    width: clamp(6rem, 11vw, 9rem);
     height: auto;
   }
-  .hero p,
-  .copy p,
-  .hosting p,
-  .use p {
-    font-size: clamp(1.05rem, 1.4vw, 1.23rem);
-    margin: 1.5rem 0 1.9rem;
-    color: var(--muted);
-    max-width: 42ch;
-    line-height: 1.55;
+  .gold {
+    top: -0.5rem;
+    left: 4%;
   }
-  .example,
-  .hosting {
-    padding: clamp(1.5rem, 5vw, 4.5rem);
-    gap: 10%;
-    border-radius: 1.7rem;
-    background: var(--surface);
+  .silver {
+    right: 5%;
+    bottom: 0;
   }
-  .copy a,
-  .hosting a,
-  .use a {
-    font-weight: 600;
+  @media (prefers-reduced-motion: no-preference) {
+    .float {
+      animation: drift 5.5s ease-in-out infinite alternate;
+    }
+    .silver {
+      animation-duration: 6.5s;
+      animation-direction: alternate-reverse;
+    }
+    @keyframes drift {
+      from {
+        transform: translateY(-0.4rem) rotate(-4deg);
+      }
+      to {
+        transform: translateY(0.4rem) rotate(4deg);
+      }
+    }
   }
-  .calculator {
-    display: grid;
-    gap: 0.65rem;
+  main > section:not(.hero) {
+    margin-top: clamp(3.25rem, 7vw, 5rem);
   }
-  .calculator label,
-  .result {
+  header {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 1rem;
-    font-weight: 550;
-  }
-  .calculator input {
-    accent-color: var(--accent);
-    width: 100%;
-    margin: 0 0 0.85rem;
-    height: 1.5rem;
-    cursor: pointer;
-  }
-  .calculator output {
-    font-weight: 650;
-  }
-  .result output {
-    font: 700 2rem/1 var(--display);
-    color: var(--accent);
-  }
-  .use {
-    gap: 10%;
-    align-items: start;
-    margin-block: clamp(4rem, 8vw, 7rem);
-    padding-inline: clamp(0.5rem, 5vw, 4.5rem);
-  }
-  .hosting {
-    margin-bottom: clamp(3rem, 6vw, 6rem);
-  }
-  .hosting dl,
-  .hosting dd {
-    margin: 0;
-  }
-  .hosting dl div {
-    display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 1rem 0;
+    gap: 0.35rem 1.5rem;
+    margin-bottom: 1.25rem;
   }
-  .hosting dl div + div {
-    border-top: 1px solid var(--line);
+  header a {
+    font-size: 0.875rem;
+    font-weight: 600;
   }
-  .hosting dd {
-    white-space: nowrap;
+  .questions {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 1.25rem;
+  }
+  .questions > div {
+    display: grid;
+    gap: 0.375rem;
+  }
+  details {
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.8rem 1.1rem;
+    border-radius: var(--radius);
+    font-weight: 600;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: '';
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-right: 0.25rem;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-25%) rotate(45deg);
+    transition: transform var(--steady) var(--ease-out);
+  }
+  [open] summary::after {
+    transform: translateY(25%) rotate(225deg);
+  }
+  details p {
+    max-width: 38rem;
+    padding: 0 1.1rem 1rem;
     color: var(--muted);
-    font-size: 0.92rem;
   }
-  .hosting strong {
-    font: 700 1.55rem var(--display);
-    color: var(--text);
-  }
-  @media (max-width: 760px) {
-    .hero,
-    .example,
-    .hosting,
-    .use {
-      grid-template-columns: 1fr;
-      gap: 2.25rem;
+  @media (max-width: 860px) {
+    .float {
+      display: none;
     }
     .hero {
-      padding-top: 3rem;
-      gap: 1rem;
+      margin-top: 2rem;
     }
-    .hero h1 {
-      font-size: clamp(2.65rem, 10.6vw, 3.85rem);
-    }
-    .art {
-      width: min(100%, 24rem);
-      justify-self: center;
-    }
-    .actions-row .button {
-      padding: 0.82rem 1.05rem;
-      font-size: 0.9rem;
-    }
-    .use {
-      gap: 3.5rem;
-    }
-    .result output {
-      font-size: 1.55rem;
+    .questions {
+      grid-template-columns: 1fr;
     }
   }
 </style>
-<script is:inline defer src="/calculator.js"></script>
